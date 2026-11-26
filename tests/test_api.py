@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from visaguide.api.main import client_ip, create_app
 from visaguide.api.querylog import QueryLogger, hash_ip
 from visaguide.api.ratelimit import DailyBudget, RateLimiter
-from visaguide.config import load_config
+from visaguide.config import Secrets, load_config
 from visaguide.generation.answer import AnswerResult, Citation
 from visaguide.generation.llm import Usage
 
@@ -155,7 +155,7 @@ def test_query_log_has_retrieval_latency_cost_and_no_raw_ip(make_client):
     assert rec["usage"]["input_tokens"] == 1000
     assert "203.0.113.7" not in client.log_file.read_text(encoding="utf-8")
     assert "203.0.113.7" not in client.log_stream.getvalue()   # stdout copy too
-    assert rec["client"] == hash_ip("203.0.113.7", "dev-only-salt-change-me")
+    assert rec["client"] == hash_ip("203.0.113.7", Secrets().ip_hash_salt)
 
 
 def test_client_ip_uses_rightmost_forwarded_for():
