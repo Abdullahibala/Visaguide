@@ -7,6 +7,7 @@ that method and one line in make_llm(). No framework needed.
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -40,7 +41,8 @@ class LLMResponse:
 
 
 class LLMClient(Protocol):
-    def generate_json(self, system: str, user: str, schema: dict) -> LLMResponse: ...
+    def generate_json(self, system: str, user: str, schema: dict,
+                      on_text: Callable[[str], None] | None = None) -> LLMResponse: ...
 
 
 class AnthropicClient:
@@ -56,7 +58,11 @@ class AnthropicClient:
         # or an `ant auth login` profile. Keys never appear in code.
         self.client = anthropic.Anthropic(max_retries=3)
 
-    def generate_json(self, system: str, user: str, schema: dict) -> LLMResponse:
+    def generate_json(self, system: str, user: str, schema: dict,
+                      on_text: Callable[[str], None] | None = None) -> LLMResponse:
+        """One structured-output call. With `on_text`, the reply is streamed and each
+        raw text delta (partial JSON) is passed to it as it arrives; the returned
+        LLMResponse is the same either way."""
         kwargs = dict(
             model=self.cfg.model,
             max_tokens=self.cfg.max_tokens,
@@ -69,16 +75,26 @@ class AnthropicClient:
                 "format": {"type": "json_schema", "schema": schema},
             },
         )
-        t0 = time.perf_counter()
         if self.cfg.fallbacks:
             # If the model declines on safety grounds, the API reruns the request on
             # a fallback model inside the same call ("default" picks it per category).
-            resp = self.client.beta.messages.create(
-                **kwargs, betas=[self.FALLBACK_BETA], fallbacks="default")
+            api = self.client.beta.messages
+            kwargs.update(betas=[self.FALLBACK_BETA], fallbacks="default")
         else:
-            resp = self.client.messages.create(**kwargs)
-        latency = (time.perf_counter() - t0) * 1000
+            api = self.client.messages
+        t0 = time.perf_counter()
+        if on_text is None:
+            resp = api.create(**kwargs)
+        else:
+            with api.stream(**kwargs) as stream:
+                for event in stream:
+                    if event.type == "text":
+                        on_text(event.text)
+                resp = stream.get_final_message()
+        return self._to_response(resp, (time.perf_counter() - t0) * 1000)
 
+    @staticmethod
+    def _to_response(resp, latency: float) -> LLMResponse:
         u = resp.usage
         usage = Usage(
             input_tokens=u.input_tokens, output_tokens=u.output_tokens,
@@ -95,12 +111,26 @@ class AnthropicClient:
         if resp.stop_reason == "max_tokens":
             out.error = "output truncated at max_tokens"
             return out
-        text = next((b.text for b in resp.content if b.type == "text"), "")
-        try:
-            out.data = json.loads(text)
-        except json.JSONDecodeError as e:
-            out.error = f"invalid JSON: {e}"
+        out.data, out.error = parse_json_text([b.text for b in resp.content if b.type == "text"])
         return out
+
+
+def parse_json_text(texts: list[str]) -> tuple[dict | None, str]:
+    """Parse the JSON reply from the message's text blocks.
+
+    Normally there is one text block. After a mid-stream safety fallback, a streamed
+    message keeps the declined partial, then a `fallback` block, then the fallback
+    model's continuation of that partial, so the blocks joined form the reply. If
+    that doesn't parse, the last block alone is tried (a fallback that restarted)."""
+    if not texts:
+        return None, "no text in reply"
+    error = ""
+    for candidate in ("".join(texts), texts[-1]):
+        try:
+            return json.loads(candidate), ""
+        except json.JSONDecodeError as e:
+            error = f"invalid JSON: {e}"
+    return None, error
 
 
 def make_llm(cfg: LLMCfg) -> LLMClient:

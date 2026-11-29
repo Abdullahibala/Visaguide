@@ -2,6 +2,7 @@
 
 import csv
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from visaguide.chunking import Chunk
@@ -14,6 +15,7 @@ from visaguide.generation.prompts import (
     build_user_prompt,
     source_id,
 )
+from visaguide.generation.streaming import AnswerStreamer
 from visaguide.retrieval.retriever import Retriever
 
 
@@ -77,14 +79,23 @@ class RAGPipeline:
         chunking = chunking or cfg.retrieval.default_chunking
         return cls(cfg, Retriever.load(cfg.paths.index_dir / chunking, cfg.retrieval), **kw)
 
-    def answer(self, question: str) -> AnswerResult:
+    def answer(self, question: str,
+               on_text: Callable[[str], None] | None = None) -> AnswerResult:
+        """With `on_text`, the answer text is passed to it piece by piece while the
+        model writes it (for a streaming UI). It is unchecked draft text: the
+        returned AnswerResult, with verified citations, is the authoritative answer."""
         t0 = time.perf_counter()
         hits = self.retriever.search(question, mode=self.mode, k=self.top_k)
         t_retrieval = (time.perf_counter() - t0) * 1000
         chunks = [h.chunk for h in hits]
 
         user = build_user_prompt(question, chunks, self.retrieved_at)
-        resp = self.llm.generate_json(SYSTEM_PROMPT, user, ANSWER_SCHEMA)
+        if on_text is None:
+            resp = self.llm.generate_json(SYSTEM_PROMPT, user, ANSWER_SCHEMA)
+        else:
+            streamer = AnswerStreamer(on_text)
+            resp = self.llm.generate_json(SYSTEM_PROMPT, user, ANSWER_SCHEMA,
+                                          on_text=streamer.feed)
         price = self.cfg.pricing_usd_per_mtok.get(resp.model)
 
         data = resp.data or {}

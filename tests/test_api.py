@@ -24,10 +24,13 @@ class FakePipeline:
     def __init__(self, cost=0.03, fail=False):
         self.cost, self.fail, self.questions = cost, fail, []
 
-    def answer(self, question):
+    def answer(self, question, on_text=None):
         self.questions.append(question)
         if self.fail:
             raise TimeoutError("upstream timed out")
+        if on_text:
+            for piece in ("You need ", "€11,904 ", "[S1]."):
+                on_text(piece)
         return AnswerResult(
             question=question, answer="You need €11,904 [S1].", refused=False, coverage="full",
             citations=[
@@ -169,3 +172,48 @@ def test_client_ip_uses_rightmost_forwarded_for():
 def test_index_page_served(make_client):
     r = make_client().get("/")
     assert r.status_code == 200 and "VisaGuide" in r.text and "textContent" in r.text
+
+
+def sse_events(text):
+    out = []
+    for block in text.strip().split("\n\n"):
+        lines = dict(line.split(": ", 1) for line in block.splitlines())
+        out.append((lines["event"], json.loads(lines["data"])))
+    return out
+
+
+def ask_stream(client, q="How much money do I need?", ip="203.0.113.7"):
+    return client.post("/ask/stream", json={"question": q}, headers={"X-Forwarded-For": ip})
+
+
+def test_stream_sends_deltas_then_checked_answer(make_client):
+    client = make_client()
+    r = ask_stream(client)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+    events = sse_events(r.text)
+    deltas = "".join(d["text"] for name, d in events if name == "delta")
+    assert deltas == "You need €11,904 [S1]."
+    name, done = events[-1]
+    assert name == "done" and done["coverage"] == "full"
+    assert [c["source"] for c in done["citations"]] == ["S1"]      # unknown id dropped
+    rec = json.loads(client.log_file.read_text(encoding="utf-8").splitlines()[-1])
+    assert rec["event"] == "ask_stream" and rec["status"] == 200 and rec["cost_usd"] == 0.03
+
+
+def test_stream_shares_rate_limit_and_budget_with_ask(make_client):
+    client = make_client(per_minute=1)
+    assert ask(client).status_code == 200
+    r = ask_stream(client)
+    assert r.status_code == 429 and "Retry-After" in r.headers     # before the stream opens
+    client = make_client(pipeline=FakePipeline(cost=0.06), budget_usd=0.05)
+    assert ask_stream(client, ip="1.1.1.1").status_code == 200
+    assert ask_stream(client, ip="2.2.2.2").status_code == 503
+
+
+def test_stream_upstream_failure_sends_error_event(make_client):
+    client = make_client(pipeline=FakePipeline(fail=True))
+    events = sse_events(ask_stream(client).text)
+    assert events == [("error", {"status": 502,
+                                 "detail": "The answer service is temporarily unavailable."})]
+    rec = json.loads(client.log_file.read_text(encoding="utf-8").splitlines()[-1])
+    assert rec["status"] == 502 and "TimeoutError" in rec["error"]

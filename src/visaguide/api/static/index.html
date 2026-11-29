@@ -9,13 +9,13 @@
   :root {
     --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #5f6368; --line: #e3e3df;
     --accent: #1a5fb4; --accent-soft: #e8f0fb; --ok: #1f7a3a; --ok-soft: #e6f4ea;
-    --warn: #8a5a00; --warn-soft: #fdf3dc; --bad: #a3261e; --bad-soft: #fbe9e7;
+    --warn: #8a5a00; --warn-soft: #fdf3dc; --bad: #a3261e; --bad-soft: #fbe9e7; --on-accent: #ffffff;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #141416; --card: #1d1d20; --text: #ececec; --muted: #a0a3a8; --line: #2f2f34;
       --accent: #7fb0ff; --accent-soft: #1e2a3d; --ok: #7fd49a; --ok-soft: #1b2e22;
-      --warn: #f2c46d; --warn-soft: #33290f; --bad: #ff9a8f; --bad-soft: #3a1d1a;
+      --warn: #f2c46d; --warn-soft: #33290f; --bad: #ff9a8f; --bad-soft: #3a1d1a; --on-accent: #0b1a2e;
     }
   }
   * { box-sizing: border-box; }
@@ -31,7 +31,7 @@
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px;
          margin-top: 10px; flex-wrap: wrap; }
   .count { color: var(--muted); font-size: 0.85rem; }
-  button { font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0;
+  button { font: inherit; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0;
            border-radius: 8px; padding: 9px 18px; cursor: pointer; }
   button:disabled { opacity: 0.55; cursor: wait; }
   .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
@@ -166,16 +166,45 @@ form.addEventListener("submit", async (e) => {
   go.disabled = true; out.hidden = true;
   statusEl.className = ""; statusEl.textContent = "Searching official sources and writing a cited answer… (about 5–10 s)";
   try {
-    const r = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ question }) });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
+    const r = await fetch("/ask/stream", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify({ question }) });
+    if (!r.ok) {   // rate limit, budget, validation: refused before the stream opens
+      const data = await r.json().catch(() => ({}));
       const detail = typeof data.detail === "string" ? data.detail
                    : r.status === 422 ? "Please enter a question between 3 and 500 characters." : "Something went wrong.";
       throw new Error(detail);
     }
-    statusEl.textContent = "";
-    render(data);
+    // Server-Sent Events: "delta" = draft answer text while it's written,
+    // "done" = the checked answer with verified citations (replaces the draft).
+    const reader = r.body.getReader(), decoder = new TextDecoder();
+    let buf = "", draft = "", finished = false, draftEl = null;
+    while (!finished) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let cut;
+      while ((cut = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, cut); buf = buf.slice(cut + 2);
+        const ev = /^event: (.*)$/m.exec(block)?.[1], raw = /^data: (.*)$/m.exec(block)?.[1];
+        if (!ev || raw === undefined) continue;
+        const data = JSON.parse(raw);
+        if (ev === "delta") {
+          draft += data.text;
+          if (!draftEl) {
+            statusEl.textContent = "Writing… (checking citations when done)";
+            draftEl = el("p", { className: "answer" });
+            out.replaceChildren(el("div", { className: "result" }, [draftEl]));
+            out.hidden = false;
+          }
+          draftEl.textContent = draft;
+        } else if (ev === "done") {
+          statusEl.textContent = ""; render(data); finished = true;
+        } else if (ev === "error") {
+          out.hidden = true; throw new Error(data.detail || "Something went wrong.");
+        }
+      }
+    }
+    if (!finished) throw new Error("The connection closed before the answer was complete. Please try again.");
   } catch (err) {
     statusEl.className = "error";
     statusEl.textContent = err.message || "Network error. Please try again.";
