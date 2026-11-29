@@ -13,7 +13,7 @@ generation and judge evaluation with validation, then the service, Docker and CI
 
 ## Status (2026-11-29)
 
-All work is on branch `migration/session-handoff`, which is **not merged into `main` yet**.
+All work is merged into `main` (merge commit `b71eeed`, CI green: lint, tests, Docker build).
 
 Done in the sessions of 2026-11-26 to 2026-11-29:
 
@@ -39,7 +39,7 @@ API spend across these sessions: about $0.80.
 
 ## What's left
 
-1. **Merge** `migration/session-handoff` into `main` (open a PR; CI runs on it).
+1. ~~Merge into `main`~~ - done 2026-11-29.
 2. **Fact-check refusals:** run the faithfulness judge on coverage-`none` answers too,
    and count uncited factual sentences. The stress set showed refusals that add
    uncited general facts (s15, s17), and today nothing checks them.
