@@ -5,12 +5,15 @@ refuses to write anything if a quote can't be found, so a typo can't silently
 become a question that can never be answered.
 
     python scripts/anchor_testset.py
+    python scripts/anchor_testset.py --draft eval/stress_draft.yaml --out eval/stress.jsonl
 """
 
+import argparse
 import hashlib
 import json
 import sys
 from collections import Counter
+from pathlib import Path
 
 import yaml
 
@@ -31,6 +34,12 @@ def split_for(qid: str) -> str:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--draft", type=Path, default=DRAFT)
+    ap.add_argument("--out", type=Path, default=OUT)
+    args = ap.parse_args()
+    draft = args.draft if args.draft.is_absolute() else ROOT / args.draft
+    out_path = args.out if args.out.is_absolute() else ROOT / args.out
     sys.stdout.reconfigure(encoding="utf-8")
     cfg = load_config()
     with cfg.paths.processed.open(encoding="utf-8") as f:
@@ -38,7 +47,7 @@ def main() -> int:
     by_id = {d["doc_id"]: d for d in docs}
     by_url = {d["url"]: d for d in docs}
 
-    items = yaml.safe_load(DRAFT.read_text(encoding="utf-8")) or []
+    items = yaml.safe_load(draft.read_text(encoding="utf-8")) or []
     errors, warnings, out = [], [], []
     seen_ids = set()
 
@@ -94,6 +103,7 @@ def main() -> int:
             "type": it.get("type"), "reference_answer": str(it.get("answer", "")).strip(),
             "gold": gold, "split": it.get("split") or split_for(qid),
             "notes": it.get("notes", ""),
+            **({"category": it["category"]} if it.get("category") else {}),
         })
 
     for w in warnings:
@@ -104,13 +114,13 @@ def main() -> int:
             print("ERROR", e)
         return 1
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    with OUT.open("w", encoding="utf-8", newline="\n") as f:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", encoding="utf-8", newline="\n") as f:
         for q in out:
             f.write(json.dumps(q, ensure_ascii=False) + "\n")
 
     c = Counter((q["split"], "answerable" if q["answerable"] else "unanswerable") for q in out)
-    print(f"Wrote {len(out)} questions to {OUT.relative_to(ROOT)}")
+    print(f"Wrote {len(out)} questions to {out_path.relative_to(ROOT)}")
     for (split, kind), n in sorted(c.items()):
         print(f"  {split:5s} {kind:13s} {n}")
     print("  by country:", dict(Counter(q["country"] for q in out)))

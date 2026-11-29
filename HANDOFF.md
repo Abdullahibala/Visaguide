@@ -2,84 +2,77 @@
 
 ## What this project is
 
-VisaGuide is a retrieval-augmented QA system for international students: it answers
-questions about student visas, residence permits, work rules, finances and registration
-for **Germany and Türkiye**, from a corpus of official and university sources, with
-verbatim-quoted citations.
+VisaGuide is a retrieval-augmented QA system for international students. It answers
+questions about study visas, residence permits, work rules, finances and registration
+in **Germany and Türkiye** from a corpus of 137 official and university sources, with
+quotes that are checked verbatim. See [`README.md`](README.md) for the overview,
+results and setup, and `docs/` for the full findings.
 
-Pipeline: ingestion (`src/`, M1) → chunking + four retrieval modes incl. hybrid RRF (M2)
-→ retrieval evaluation on a hand-written test set (M3) → generation with
-`claude-opus-5-5` and an LLM judge `claude-sonnet-5-5`, validated against human labels
-and a perturbation test (M4) → FastAPI service + web UI, rate limiting, budget cap,
-query log, Docker image, GitHub Actions CI (M5).
+Milestones M1–M5 are complete: ingestion, chunking and retrieval, retrieval evaluation,
+generation and judge evaluation with validation, then the service, Docker and CI.
 
-Key docs: `docs/retrieval_findings.md`, `docs/answer_findings.md`, `eval/README.md`.
+## Status (2026-11-29)
 
-Final configuration: structure chunking, `dense_rerank`, top_k 8. Test-split results
-(judge rubric v3): correctness 0.951, faithfulness 0.949, citation accuracy 0.899,
-p50 latency ~7.4 s, ~$0.028 per query.
+All work is on branch `migration/session-handoff`, which is **not merged into `main` yet**.
+
+Done in the sessions of 2026-11-26 to 2026-11-29:
+
+1. **CI check + test fix:** a test hardcoded the default IP-hash salt, so it failed
+   with a local `.env` (`953e92d`, on `main`).
+2. **README, MIT LICENSE, this file.**
+3. **Answer streaming:** `POST /ask/stream` (SSE), the streaming web UI, and an
+   incremental JSON answer scanner (`generation/streaming.py`). The JSON parse is safe
+   under a mid-stream safety fallback. Dark-mode button contrast now meets WCAG AA.
+   Live check: the streamed text equalled the final answer.
+4. **Test-set v2 label corrections:** q066 and q076 relabelled answerable; q025 and
+   q061 references list every conflicting version. Only correctness was re-judged
+   ($0.016). Both columns are reported, with as-labelled as the headline
+   (`docs/answer_findings.md`, "Label corrections"). The v1 labels are frozen in
+   `eval/testset_v1.jsonl`.
+5. **Stress set:** 20 development questions (`eval/stress.jsonl`): false premises,
+   dated figures, missing places, out of scope. Results: 7/7 premises corrected,
+   13/13 gaps flagged, every answer also read by hand ($0.75).
+6. Scripts: `anchor_testset.py --draft/--out`; `run_answer_eval.py --testset` and
+   `--split stress`; per-question `category`.
+
+API spend across these sessions: about $0.80.
+
+## What's left
+
+1. **Merge** `migration/session-handoff` into `main` (open a PR; CI runs on it).
+2. **Fact-check refusals:** run the faithfulness judge on coverage-`none` answers too,
+   and count uncited factual sentences. The stress set showed refusals that add
+   uncited general facts (s15, s17), and today nothing checks them.
+3. **Fresh human labels:** 20 new ones, to confirm judge rubric v3 without the bias
+   of having tuned it on the first 20:
+   `python scripts/make_label_sheet.py --exclude eval/human_labels.yaml`. This needs a
+   person; the author chose to skip it for now.
+4. **Pooled relevance judgement** for retrieval (see `docs/retrieval_findings.md`):
+   gold passages are incomplete (q025, q061, q095), so recall is underestimated.
+5. **A human-written stress set:** the current one is LLM-written and may share
+   blind spots with the generator.
+6. Optional: measure lower effort or a smaller model for latency. Thinking time
+   comes before the first streamed token.
+7. Optional: deploy (Cloud Run with `--max-instances 1`, since rate limits and the
+   budget live in memory).
 
 ## Setup
 
 ```
 uv venv && uv pip install -e ".[dev]"
 cp .env.example .env      # set ANTHROPIC_API_KEY and IP_HASH_SALT
-pytest -q                 # fast tests: fake encoder + fake LLM, no API spend
-docker compose up         # service with index and models baked in
+python scripts/build_index.py --strategy structure
+pytest -q                 # 90 fast tests: fake encoder + fake LLM, no API spend
+docker compose up --build
 ```
 
-`.env`, `data/raw/`, `data/index/` and `logs/` are not committed. Rebuild raw data and
-the index with the scripts in `scripts/`.
-
-## What this session did
-
-1. **Status review** of milestones M1–M5 (all complete, nothing defined after M5).
-2. **CI check:** the last runs on `main` passed both jobs (lint + fast tests, Docker build).
-3. **Fixed a local-only test failure** (`953e92d`):
-   `test_query_log_has_retrieval_latency_cost_and_no_raw_ip` hardcoded the default IP
-   hash salt, so it failed whenever `.env` set `IP_HASH_SALT`. It now uses
-   `Secrets().ip_hash_salt`. 75 fast tests pass locally; CI passed on this commit.
-4. **Analysed the unanswerable-question behaviour** on the test split (no code changed).
-   Finding: the headline "refused outright 3/9" is misleading.
-   - All 7 truly unanswerable questions have the gap flagged in the first sentence.
-     4 of them are near-miss answers ("no figure for Izmir; nationally it's 90 days"),
-     which the v2 rubric deliberately treats as the ideal answer but the
-     "refused outright" metric counts as non-refusals.
-   - The other 2 (q066, q076) are the label errors already documented: the corpus
-     does answer them.
-   - Lower faithfulness on q004/q079/q082 comes from meta-claims about the sources
-     ("this source is not dated to 2026"), which the stricter v3 judge counts. No wrong
-     facts.
-   - No prompt change was made: the evidence doesn't call for one, and tuning on the
-     test split would contaminate it.
-
-## What's left to do
-
-1. **Fix unanswerable reporting** (cheap, no API calls): make "gap flagged" the primary
-   unanswerable metric, keep "refused outright" secondary; relabel q066 and q076 under
-   `eval/README.md` rule 7 with notes; report both as-labelled and corrected numbers.
-2. **Harder unanswerable dev set** (~$1–2 of API spend): false-premise questions
-   ("how do I extend my 3-year job-search permit"), dated questions where only a stale
-   figure exists (like q082), and questions naming an office or country the corpus
-   lacks. The current unanswerable questions are all gentle near-misses, and n = 7 per
-   split is too small to measure any change.
-3. **Fresh human labels** to confirm judge rubric v3 without overfitting to the first
-   20: `make_label_sheet.py --exclude eval/human_labels.yaml`.
-4. **Test set revision:** source-conflict questions need reference answers listing
-   every version (q025, q061).
-5. **Answer streaming** in the API to hide ~6 s generation latency (planned in M4
-   findings; the service does not stream yet: `/ask` returns the full answer).
-6. ~~README at the repo root~~ — added (`README.md`). Update its results table if the
-   reporting fix in item 1 changes the headline numbers.
+`.env`, `data/raw/`, `data/index/` and `logs/` are not committed.
 
 ## Known issues
 
-- Test set has known label errors (q066, q076) and single-reference conflict questions
-  (q025, q061); scores are reported as labelled.
-- Small n (41 answerable / 9 unanswerable on test): wide confidence intervals.
-- Part of the test set was revised with LLM assistance (see `eval/README.md`).
-- Retrieval latency is CPU-bound; the reranker dominates it.
-- Stale-figure risk: undated sources can be quoted for dated questions (q082), with
-  only a warning.
+- Small n everywhere: 43 / 7 test questions in v2, and 20 stress questions.
+- Undated sources can be quoted for dated questions. The answers label the date, but
+  that's a warning, not a refusal.
+- Rate limits and the budget cap are per process: run a single instance.
 - The `gh` CLI isn't installed on the original machine; CI was checked through the
-  public GitHub API.
+  GitHub API.
