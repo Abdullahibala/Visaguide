@@ -20,11 +20,13 @@ class Encoder(Protocol):
 
 
 class SentenceTransformerEncoder:
-    def __init__(self, model_name: str, query_prefix: str = ""):
+    def __init__(self, model_name: str, query_prefix: str = "", passage_prefix: str = ""):
         from sentence_transformers import SentenceTransformer  # heavy import, only when used
 
         self.model = SentenceTransformer(model_name, device="cpu")
         self.query_prefix = query_prefix
+        # bge: queries only. e5: "query: " / "passage: " on both sides.
+        self.passage_prefix = passage_prefix
 
     def _encode(self, texts: list[str], show_progress: bool = False) -> np.ndarray:
         emb = self.model.encode(texts, batch_size=32, normalize_embeddings=True,
@@ -32,7 +34,8 @@ class SentenceTransformerEncoder:
         return emb.astype(np.float32)
 
     def encode_passages(self, texts: list[str]) -> np.ndarray:
-        return self._encode(texts, show_progress=len(texts) > 100)
+        return self._encode([self.passage_prefix + t for t in texts],
+                            show_progress=len(texts) > 100)
 
     def encode_queries(self, texts: list[str]) -> np.ndarray:
         return self._encode([self.query_prefix + t for t in texts])

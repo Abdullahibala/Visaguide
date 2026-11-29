@@ -1,0 +1,79 @@
+{
+  "meta": {
+    "split": "dev",
+    "n_questions": 24,
+    "git_commit": "181c14b",
+    "testset": "eval\\testset.jsonl",
+    "testset_sha256": "8632952de218",
+    "config": "C:/Users/ABDULL~1/AppData/Local/Temp/claude/1ea7b961d18957e4/069cf981-095b-4e69-b327-a30f6156dba4/scratchpad/cfg_e5b.yaml",
+    "retrieval_cfg": {
+      "embedding_model": "intfloat/multilingual-e5-base",
+      "query_prefix": "query: ",
+      "passage_prefix": "passage: ",
+      "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+      "candidates": 50,
+      "rrf_k": 60,
+      "rrf_weights": [
+        1.0,
+        1.0
+      ],
+      "rerank_top_n": 30,
+      "default_chunking": "structure",
+      "default_mode": "dense_rerank",
+      "top_k": 8
+    },
+    "chunking_cfg": {
+      "fixed": {
+        "size_words": 200,
+        "overlap_words": 40
+      },
+      "structure": {
+        "max_words": 200,
+        "min_words": 40
+      }
+    },
+    "created": "2026-11-29T19:44:30"
+  },
+  "rows": [
+    {
+      "chunking": "structure",
+      "mode": "dense",
+      "n": 24,
+      "recall@1": 0.2916666666666667,
+      "recall@3": 0.4166666666666667,
+      "recall@5": 0.4583333333333333,
+      "recall@10": 0.7083333333333334,
+      "mrr": 0.4302579365079365,
+      "recall@5_ci": [
+        0.2708333333333333,
+        0.6458333333333334
+      ],
+      "mrr_ci": [
+        0.2642844742063492,
+        0.5997271825396824
+      ],
+      "latency_p50_ms": 33.431150019168854,
+      "latency_p95_ms": 38.040240001282655
+    },
+    {
+      "chunking": "structure",
+      "mode": "dense_rerank",
+      "n": 24,
+      "recall@1": 0.3958333333333333,
+      "recall@3": 0.625,
+      "recall@5": 0.6666666666666666,
+      "recall@10": 0.6666666666666666,
+      "mrr": 0.5381944444444444,
+      "recall@5_ci": [
+        0.4791666666666667,
+        0.8333333333333334
+      ],
+      "mrr_ci": [
+        0.3680555555555555,
+        0.704861111111111
+      ],
+      "latency_p50_ms": 886.0407499887515,
+      "latency_p95_ms": 990.173135016812
+    }
+  ]
+}

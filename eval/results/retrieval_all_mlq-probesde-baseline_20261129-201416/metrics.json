@@ -1,0 +1,79 @@
+{
+  "meta": {
+    "split": "all",
+    "n_questions": 11,
+    "git_commit": "181c14b",
+    "testset": "eval\\probes_german.jsonl",
+    "testset_sha256": "6ec94421bd87",
+    "config": "configs/default.yaml",
+    "retrieval_cfg": {
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "query_prefix": "Represent this sentence for searching relevant passages: ",
+      "passage_prefix": "",
+      "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+      "candidates": 50,
+      "rrf_k": 60,
+      "rrf_weights": [
+        1.0,
+        1.0
+      ],
+      "rerank_top_n": 30,
+      "default_chunking": "structure",
+      "default_mode": "dense_rerank",
+      "top_k": 8
+    },
+    "chunking_cfg": {
+      "fixed": {
+        "size_words": 200,
+        "overlap_words": 40
+      },
+      "structure": {
+        "max_words": 200,
+        "min_words": 40
+      }
+    },
+    "created": "2026-11-29T20:14:16"
+  },
+  "rows": [
+    {
+      "chunking": "structure",
+      "mode": "dense",
+      "n": 11,
+      "recall@1": 0.0,
+      "recall@3": 0.0,
+      "recall@5": 0.09090909090909091,
+      "recall@10": 0.09090909090909091,
+      "mrr": 0.018181818181818184,
+      "recall@5_ci": [
+        0.0,
+        0.2727272727272727
+      ],
+      "mrr_ci": [
+        0.0,
+        0.05454545454545456
+      ],
+      "latency_p50_ms": 12.25430000340566,
+      "latency_p95_ms": 13.400099996943027
+    },
+    {
+      "chunking": "structure",
+      "mode": "dense_rerank",
+      "n": 11,
+      "recall@1": 0.0,
+      "recall@3": 0.0,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "mrr": 0.0,
+      "recall@5_ci": [
+        0.0,
+        0.0
+      ],
+      "mrr_ci": [
+        0.0,
+        0.0
+      ],
+      "latency_p50_ms": 1040.429300046526,
+      "latency_p95_ms": 1237.0585999742616
+    }
+  ]
+}

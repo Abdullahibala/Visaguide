@@ -4,6 +4,7 @@ Why split them? The YAML is committed so every experiment is reproducible from g
 secrets must never be committed, so they only come from the environment.
 """
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -54,6 +55,9 @@ class ChunkingCfg(BaseModel):
 class RetrievalCfg(BaseModel):
     embedding_model: str
     query_prefix: str = ""
+    # Some models (e5) are trained with a prefix on passages too ("passage: ").
+    # It is applied when the index is built, so build and query must agree.
+    passage_prefix: str = ""
     reranker_model: str
     candidates: int = 50
     rrf_k: int = 60
@@ -107,9 +111,37 @@ class Secrets(BaseSettings):
     ip_hash_salt: str = "dev-only-salt-change-me"
 
 
+DEFAULT_CONFIG = ROOT / "configs" / "default.yaml"
+
+
+def deep_merge(base: dict, override: dict) -> dict:
+    """Recursively merge `override` into a copy of `base` (override wins; dicts merge)."""
+    out = dict(base)
+    for k, v in override.items():
+        out[k] = deep_merge(out[k], v) if isinstance(v, dict) and isinstance(
+            out.get(k), dict) else v
+    return out
+
+
+def read_config_yaml(path: Path) -> dict:
+    """Read a config YAML. A top-level `base:` key names another YAML (relative to this
+    file) that is loaded first; this file then overrides only the keys it sets. That
+    lets an opt-in variant (e.g. configs/multilingual.yaml) change a few settings
+    without copying the whole default config."""
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    base = raw.pop("base", None)
+    if base:
+        raw = deep_merge(read_config_yaml(Path(path).parent / base), raw)
+    return raw
+
+
 @lru_cache
-def load_config(path: str | Path = ROOT / "configs" / "default.yaml") -> Config:
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    cfg = Config(**raw)
+def load_config(path: str | Path | None = None) -> Config:
+    """Load the config. Without `path`, the VISAGUIDE_CONFIG environment variable (if
+    set) names the file, else configs/default.yaml. Relative paths resolve from ROOT."""
+    path = Path(path or os.environ.get("VISAGUIDE_CONFIG") or DEFAULT_CONFIG)
+    if not path.is_absolute():
+        path = ROOT / path
+    cfg = Config(**read_config_yaml(path))
     cfg.paths = cfg.paths.resolve()
     return cfg

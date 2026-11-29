@@ -54,10 +54,16 @@ class Retriever:
                 f"Index built with {meta['embedding_model']} but config says "
                 f"{retrieval_cfg.embedding_model}. Rebuild: python scripts/build_index.py"
             )
+        # Indexes built before passage prefixes existed have no key: they used none.
+        if meta.get("passage_prefix", "") != retrieval_cfg.passage_prefix:
+            raise ValueError(
+                f"Index built with passage_prefix {meta.get('passage_prefix', '')!r} but "
+                f"config says {retrieval_cfg.passage_prefix!r}. Rebuild the index.")
         with (index_dir / "chunks.jsonl").open(encoding="utf-8") as f:
             chunks = [Chunk(**json.loads(line)) for line in f]
         encoder = encoder or SentenceTransformerEncoder(
-            retrieval_cfg.embedding_model, retrieval_cfg.query_prefix)
+            retrieval_cfg.embedding_model, retrieval_cfg.query_prefix,
+            retrieval_cfg.passage_prefix)
         dense = DenseRetriever.load(encoder, index_dir / "dense.faiss")
         bm25 = BM25Retriever([c.embed_text() for c in chunks])
         return cls(chunks, dense, bm25, retrieval_cfg)

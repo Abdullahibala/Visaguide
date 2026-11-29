@@ -1,0 +1,22 @@
+# OPT-IN multilingual retrieval variant. Not used unless selected explicitly:
+#   python scripts/build_index.py --config configs/multilingual.yaml --strategy structure
+#   python scripts/search.py "<query>" --mode dense_rerank --config configs/multilingual.yaml
+#   VISAGUIDE_CONFIG=configs/multilingual.yaml  (any entry point that calls load_config())
+# Only the keys below differ from default.yaml; everything else is inherited.
+# Evaluation and the reasons for these choices: docs/multilingual_retrieval.md
+base: default.yaml
+
+paths:
+  index_dir: data/index_multilingual   # own folder: never touches data/index
+
+retrieval:
+  # Multilingual bi-encoder (~100 languages, 278M params). e5 was trained with a
+  # prefix on BOTH sides, so passages get "passage: " at build time, queries "query: ".
+  # Chosen on dev over e5-small (German chunks stayed outside the top 30) and bge-m3
+  # (similar quality, 3x slower queries, 16-minute index build on CPU).
+  embedding_model: intfloat/multilingual-e5-base
+  query_prefix: "query: "
+  passage_prefix: "passage: "
+  # The reranker must be multilingual too: the English ms-marco cross-encoder scores
+  # German chunks low and undoes the embedder's gain (0/11 German probes in the top 5).
+  reranker_model: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1

@@ -3,6 +3,8 @@
 Usage:
     python scripts/build_index.py                     # both strategies
     python scripts/build_index.py --strategy structure
+    python scripts/build_index.py --config configs/multilingual.yaml --strategy structure
+        (opt-in variant: writes to that config's paths.index_dir, not data/index)
 
 BM25 isn't saved: rebuilding it from chunks.jsonl takes about a second, so storing
 it would only add a file that can go stale.
@@ -22,14 +24,17 @@ from visaguide.retrieval.dense import DenseRetriever, SentenceTransformerEncoder
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--strategy", choices=[*STRATEGIES, "all"], default="all")
+    ap.add_argument("--config", help="config YAML (default: $VISAGUIDE_CONFIG or "
+                    "configs/default.yaml), e.g. configs/multilingual.yaml")
     args = ap.parse_args()
 
-    cfg = load_config()
+    cfg = load_config(args.config)
     with cfg.paths.processed.open(encoding="utf-8") as f:
         docs = [json.loads(line) for line in f]
     by_id = {d["doc_id"]: d for d in docs}
     encoder = SentenceTransformerEncoder(cfg.retrieval.embedding_model,
-                                         cfg.retrieval.query_prefix)
+                                         cfg.retrieval.query_prefix,
+                                         cfg.retrieval.passage_prefix)
 
     for strategy in STRATEGIES if args.strategy == "all" else [args.strategy]:
         t0 = time.perf_counter()
@@ -50,6 +55,8 @@ def main() -> None:
         meta = {
             "strategy": strategy,
             "embedding_model": cfg.retrieval.embedding_model,
+            "query_prefix": cfg.retrieval.query_prefix,
+            "passage_prefix": cfg.retrieval.passage_prefix,
             "chunking": getattr(cfg.chunking, strategy).model_dump(),
             "n_docs": len(docs), "n_chunks": len(chunks),
             "words_mean": round(statistics.mean(words), 1),

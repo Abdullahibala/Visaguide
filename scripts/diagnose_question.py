@@ -21,7 +21,8 @@ def main() -> None:
     cfg = load_config()
     with (ROOT / "eval" / "testset.jsonl").open(encoding="utf-8") as f:
         qs = {q["id"]: q for q in map(json.loads, f)}
-    encoder = SentenceTransformerEncoder(cfg.retrieval.embedding_model, cfg.retrieval.query_prefix)
+    encoder = SentenceTransformerEncoder(cfg.retrieval.embedding_model, cfg.retrieval.query_prefix,
+                                         cfg.retrieval.passage_prefix)
 
     for strategy in STRATEGIES:
         r = Retriever.load(cfg.paths.index_dir / strategy, cfg.retrieval, encoder=encoder)

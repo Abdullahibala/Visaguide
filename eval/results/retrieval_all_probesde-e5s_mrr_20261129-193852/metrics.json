@@ -1,0 +1,79 @@
+{
+  "meta": {
+    "split": "all",
+    "n_questions": 11,
+    "git_commit": "181c14b",
+    "testset": "eval\\probes_german.jsonl",
+    "testset_sha256": "6ec94421bd87",
+    "config": "C:/Users/ABDULL~1/AppData/Local/Temp/claude/1ea7b961d18957e4/069cf981-095b-4e69-b327-a30f6156dba4/scratchpad/cfg_e5s_mrr.yaml",
+    "retrieval_cfg": {
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "query_prefix": "query: ",
+      "passage_prefix": "passage: ",
+      "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+      "candidates": 50,
+      "rrf_k": 60,
+      "rrf_weights": [
+        1.0,
+        1.0
+      ],
+      "rerank_top_n": 30,
+      "default_chunking": "structure",
+      "default_mode": "dense_rerank",
+      "top_k": 8
+    },
+    "chunking_cfg": {
+      "fixed": {
+        "size_words": 200,
+        "overlap_words": 40
+      },
+      "structure": {
+        "max_words": 200,
+        "min_words": 40
+      }
+    },
+    "created": "2026-11-29T19:38:52"
+  },
+  "rows": [
+    {
+      "chunking": "structure",
+      "mode": "dense",
+      "n": 11,
+      "recall@1": 0.0,
+      "recall@3": 0.09090909090909091,
+      "recall@5": 0.09090909090909091,
+      "recall@10": 0.09090909090909091,
+      "mrr": 0.045454545454545456,
+      "recall@5_ci": [
+        0.0,
+        0.2727272727272727
+      ],
+      "mrr_ci": [
+        0.0,
+        0.13636363636363635
+      ],
+      "latency_p50_ms": 24.71009996952489,
+      "latency_p95_ms": 32.34425000846386
+    },
+    {
+      "chunking": "structure",
+      "mode": "dense_rerank",
+      "n": 11,
+      "recall@1": 0.0,
+      "recall@3": 0.2727272727272727,
+      "recall@5": 0.2727272727272727,
+      "recall@10": 0.2727272727272727,
+      "mrr": 0.13636363636363635,
+      "recall@5_ci": [
+        0.0,
+        0.5454545454545454
+      ],
+      "mrr_ci": [
+        0.0,
+        0.2727272727272727
+      ],
+      "latency_p50_ms": 2688.0095000378788,
+      "latency_p95_ms": 3319.6793499810155
+    }
+  ]
+}

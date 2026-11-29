@@ -1,0 +1,79 @@
+{
+  "meta": {
+    "split": "test",
+    "n_questions": 43,
+    "git_commit": "181c14b",
+    "testset": "eval\\testset.jsonl",
+    "testset_sha256": "8632952de218",
+    "config": "configs/default.yaml",
+    "retrieval_cfg": {
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "query_prefix": "Represent this sentence for searching relevant passages: ",
+      "passage_prefix": "",
+      "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+      "candidates": 50,
+      "rrf_k": 60,
+      "rrf_weights": [
+        1.0,
+        1.0
+      ],
+      "rerank_top_n": 30,
+      "default_chunking": "structure",
+      "default_mode": "dense_rerank",
+      "top_k": 8
+    },
+    "chunking_cfg": {
+      "fixed": {
+        "size_words": 200,
+        "overlap_words": 40
+      },
+      "structure": {
+        "max_words": 200,
+        "min_words": 40
+      }
+    },
+    "created": "2026-11-29T20:15:41"
+  },
+  "rows": [
+    {
+      "chunking": "structure",
+      "mode": "dense",
+      "n": 43,
+      "recall@1": 0.37209302325581395,
+      "recall@3": 0.7558139534883721,
+      "recall@5": 0.813953488372093,
+      "recall@10": 0.9069767441860465,
+      "mrr": 0.5864617940199336,
+      "recall@5_ci": [
+        0.6976744186046512,
+        0.9302325581395349
+      ],
+      "mrr_ci": [
+        0.48490171650055364,
+        0.6938309800664452
+      ],
+      "latency_p50_ms": 13.152399973478168,
+      "latency_p95_ms": 14.432480005780235
+    },
+    {
+      "chunking": "structure",
+      "mode": "dense_rerank",
+      "n": 43,
+      "recall@1": 0.5232558139534884,
+      "recall@3": 0.7790697674418605,
+      "recall@5": 0.8255813953488372,
+      "recall@10": 0.9069767441860465,
+      "mrr": 0.6839424141749723,
+      "recall@5_ci": [
+        0.7090116279069768,
+        0.9302325581395349
+      ],
+      "mrr_ci": [
+        0.5640282392026578,
+        0.7930620155038757
+      ],
+      "latency_p50_ms": 803.552099969238,
+      "latency_p95_ms": 1072.3417699919082
+    }
+  ]
+}

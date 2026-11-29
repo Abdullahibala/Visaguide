@@ -17,10 +17,12 @@ def main() -> None:
     ap.add_argument("--mode", choices=MODES, default="hybrid_rerank")
     ap.add_argument("--chunking", choices=["fixed", "structure"], default="structure")
     ap.add_argument("-k", type=int, default=5)
+    ap.add_argument("--config", help="config YAML (default: $VISAGUIDE_CONFIG or "
+                    "configs/default.yaml), e.g. configs/multilingual.yaml")
     args = ap.parse_args()
 
     sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
-    cfg = load_config()
+    cfg = load_config(args.config)
     retriever = Retriever.load(cfg.paths.index_dir / args.chunking, cfg.retrieval)
     hits = retriever.search(args.query, mode=args.mode, k=args.k)
 

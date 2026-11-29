@@ -2,6 +2,10 @@
 
     python scripts/run_retrieval_eval.py               # test split (the numbers we report)
     python scripts/run_retrieval_eval.py --split dev   # use dev for any tuning
+    python scripts/run_retrieval_eval.py --split dev --config configs/multilingual.yaml
+        --chunkings structure --tag ml     # an opt-in variant, on its own index
+    python scripts/run_retrieval_eval.py --testset eval/probes_german.jsonl --split all
+        # German-passage diagnostic probes (not a tuning set; see that file's notes)
 
 Writes eval/results/retrieval_<timestamp>/ containing:
     table.md            the results table (paste into the README)
@@ -12,6 +16,7 @@ Writes eval/results/retrieval_<timestamp>/ containing:
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -45,8 +50,8 @@ def bootstrap_ci(values: list[float], n_resamples: int = 2000, seed: int = 0):
     return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
-def load_questions(split: str, docs_by_id: dict) -> list[dict]:
-    with TESTSET.open(encoding="utf-8") as f:
+def load_questions(split: str, docs_by_id: dict, testset: Path = TESTSET) -> list[dict]:
+    with testset.open(encoding="utf-8") as f:
         qs = [json.loads(line) for line in f]
     # Guard: gold offsets must still point at the quoted text. If the corpus was
     # re-cleaned, offsets may have shifted, so re-run anchor_testset.py.
@@ -76,20 +81,26 @@ def main() -> None:
     ap.add_argument("--rrf-weights", nargs=2, type=float, metavar=("DENSE", "BM25"),
                     help="override retrieval.rrf_weights for this run")
     ap.add_argument("--tag", default="", help="label added to the results folder name")
+    ap.add_argument("--testset", type=Path, default=TESTSET,
+                    help="question file (default eval/testset.jsonl)")
+    ap.add_argument("--config", help="config YAML (default: $VISAGUIDE_CONFIG or "
+                    "configs/default.yaml), e.g. configs/multilingual.yaml")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
-    cfg = load_config()
+    cfg = load_config(args.config)
     if args.rrf_weights:
         cfg.retrieval.rrf_weights = list(args.rrf_weights)
     with cfg.paths.processed.open(encoding="utf-8") as f:
         docs_by_id = {d["doc_id"]: d for d in map(json.loads, f)}
-    questions = load_questions(args.split, docs_by_id)
+    testset = args.testset if args.testset.is_absolute() else ROOT / args.testset
+    questions = load_questions(args.split, docs_by_id, testset)
     if not questions:
         sys.exit(f"No answerable questions in split '{args.split}'.")
     print(f"{len(questions)} answerable questions ({args.split} split)\n")
 
-    encoder = SentenceTransformerEncoder(cfg.retrieval.embedding_model, cfg.retrieval.query_prefix)
+    encoder = SentenceTransformerEncoder(cfg.retrieval.embedding_model, cfg.retrieval.query_prefix,
+                                         cfg.retrieval.passage_prefix)
     shared_reranker = None
     k_max = max(K_VALUES)
     rows, per_question = [], []
@@ -135,7 +146,9 @@ def main() -> None:
     (out / "table.md").write_text(table, encoding="utf-8", newline="\n")
     meta = {
         "split": args.split, "n_questions": len(questions), "git_commit": git_commit(),
-        "testset_sha256": hashlib.sha256(TESTSET.read_bytes()).hexdigest()[:12],
+        "testset": str(testset.relative_to(ROOT)) if testset.is_relative_to(ROOT) else str(testset),
+        "testset_sha256": hashlib.sha256(testset.read_bytes()).hexdigest()[:12],
+        "config": str(args.config or os.environ.get("VISAGUIDE_CONFIG") or "configs/default.yaml"),
         "retrieval_cfg": cfg.retrieval.model_dump(), "chunking_cfg": cfg.chunking.model_dump(),
         "created": datetime.now().isoformat(timespec="seconds"),
     }

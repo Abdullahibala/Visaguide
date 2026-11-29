@@ -10,4 +10,8 @@ __pycache__/
 # ranges into this text, so it must not silently change.
 data/raw/
 data/index/
+data/index_multilingual/
 logs/
+
+# Playwright output (pytest -m e2e)
+test-results/
