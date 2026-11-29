@@ -58,6 +58,11 @@ The full write-ups, including error analyses and limitations, are
 - Chunking strategy (fixed window vs. heading-aware) made no measurable difference.
   Heading-aware chunks were kept because their heading paths make citations readable.
 - Raising top_k from 5 to 8 fixed comparison questions that lost one half of their answer.
+- The English embedder misses the one German-language page (Service Berlin's
+  registration page). A multilingual embedder + reranker pair finds it (German probes
+  0/11 → 8/11 in the top 5) without measurably changing English retrieval, but doubles
+  rerank time. It ships opt-in; see
+  [`docs/multilingual_retrieval.md`](docs/multilingual_retrieval.md).
 - No answer was confidently wrong about a fact the sources state clearly. The remaining
   errors are test-set label problems, conflicts between sources, and small hedged
   inferences.
@@ -87,6 +92,12 @@ question ──► bge-small dense search (top 50) ──► MiniLM cross-encode
 - **Streaming:** `POST /ask/stream` sends the answer as it is written (Server-Sent
   Events). An incremental JSON scanner pulls out the answer text, and the checked answer
   with verified citations replaces the draft at the end.
+- **Web UI:** a single static page (no build step, no framework). Ask with Enter, or
+  pick an example question grouped by country. The draft streams in; Stop (or Escape)
+  cancels it. The checked answer then shows a coverage badge, sources grouped by
+  document with a "Quote found" badge per verified quote, and Copy answer / Try again
+  actions. All model text is rendered with `textContent`, never as HTML, and only
+  `http(s)` source URLs become links. It works at phone width and meets WCAG AA contrast.
 - **Service:** rate limits per client (5/min, 40/day; IPv6 per /64 block), a global
   daily spending cap ($2), and a JSONL query log that stores client IPs only as salted
   hashes. Each question **reserves its worst-case cost** (~$0.10: largest prompt plus
@@ -108,7 +119,21 @@ question ──► bge-small dense search (top 50) ──► MiniLM cross-encode
 - Set a monthly spend limit on the API key in the Anthropic console. The in-app budget
   resets on restart; the console limit is the real backstop.
 
-All tunable settings are in [`configs/default.yaml`](configs/default.yaml).
+All tunable settings are in [`configs/default.yaml`](configs/default.yaml). To use
+another config file, pass `--config <file>` to the scripts or set `VISAGUIDE_CONFIG`
+for anything that loads the config, including the server. A config can start with
+`base: default.yaml` and override only some keys.
+
+### Multilingual retrieval (opt-in)
+
+[`configs/multilingual.yaml`](configs/multilingual.yaml) swaps in
+`intfloat/multilingual-e5-base` and the `mmarco-mMiniLMv2` reranker, with its own index
+folder (`data/index_multilingual/`), so the default index is never touched:
+
+```bash
+python scripts/build_index.py --config configs/multilingual.yaml --strategy structure
+VISAGUIDE_CONFIG=configs/multilingual.yaml uvicorn visaguide.api.main:app --port 8080
+```
 
 ## Quick start
 
@@ -154,6 +179,9 @@ image. The query log is mounted to `./logs`.
 | `POST /ask` | `{"question": "..."}` (3–500 chars) returns `answer`, `coverage`, `citations` (source, title, URL, quote, `quote_verified`, `retrieved_at`), `latency_ms`, `request_id` |
 | `POST /ask/stream` | Same request, as Server-Sent Events: `delta` events (`{"text": ...}`, draft answer text), then one `done` event with the full `/ask` response, or an `error` event. Rate-limit and budget refusals arrive as normal 429/503 responses before the stream opens. The web UI uses this. |
 
+Errors: `429` rate limited (with `Retry-After`), `503` daily budget spent, or `503`
+"busy" when 4 answers are already being generated (`Retry-After: 10`).
+
 ## Evaluation
 
 ```bash
@@ -180,6 +208,16 @@ pytest -q -m slow      # real models (downloads them)
 ruff check src scripts tests
 ```
 
+Browser end-to-end tests drive the real web UI in Chromium (Playwright) against the
+real FastAPI app with a scripted fake pipeline: streaming, Stop, citations, errors,
+rate-limit and budget messages, and the phone-width layout. No models, no API key.
+
+```bash
+uv pip install -e ".[e2e]"
+python -m playwright install chromium
+pytest -m e2e
+```
+
 CI (GitHub Actions) runs lint and the fast tests on every push and pull request. Pushes to
 `main` also build the Docker image.
 
@@ -194,10 +232,11 @@ src/visaguide/
   evaluation/    retrieval metrics, LLM judge, agreement, quote anchoring
   api/           FastAPI app, rate limiter, budget cap, query log, static UI
 scripts/         command-line entry points (ingest, index, search, ask, evals)
-configs/         default.yaml
+configs/         default.yaml, multilingual.yaml (opt-in)
 data/            sources.yaml, manifest.csv, processed/docs.jsonl
-eval/            test set, annotation guidelines, human labels, results
-docs/            findings write-ups
+eval/            test sets (v2, frozen v1, stress, German probes), guidelines, human labels, results
+docs/            findings write-ups (retrieval, answers, multilingual)
+tests/           fast unit tests; tests/e2e/ browser tests (opt-in)
 ```
 
 ## Limitations
