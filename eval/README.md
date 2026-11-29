@@ -54,6 +54,22 @@ Mix the `type`s: **factoid** (one fact: an amount, a number of days), **procedur
   corpus and checked by `anchor_testset.py`. All of this happened **before any
   evaluation run on the test split**.
 - **Result:** 81 questions (64 answerable, 17 unanswerable), 41 distinct gold documents.
+- **v2 label corrections (2026-11-29), after the final test run, under rule 7:** q066
+  and q076 relabelled answerable (the corpus answers them); q025 and q061 reference
+  answers and gold extended to list every conflicting source version. Now 67 answerable
+  and 14 unanswerable (test: 43 / 7). The original labels are frozen in
+  `testset_v1.jsonl`; all published numbers are given for both. These corrections came
+  from failure analysis, so they can only raise scores - see
+  `results/answers_test_..._final-labelsv2_20261129/NOTE.md`.
+
+## Stress set (`stress_draft.yaml` → `stress.jsonl`)
+
+20 development-only questions that push the system to guess: false premises (the
+reference answer is the correction), figures for years the corpus doesn't cover,
+offices/cities/universities/countries it doesn't have, and out-of-scope questions.
+**Written by Claude, not the author** (provenance in the file header); every
+unanswerable one was checked against the corpus by regex search. Run it with
+`run_answer_eval.py --split stress --testset eval/stress.jsonl`.
 
 This is reported as a limitation in the main README: part of the test set was
 revised with LLM help, so it isn't a purely human-written benchmark.

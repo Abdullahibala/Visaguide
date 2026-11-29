@@ -36,6 +36,32 @@ known label problems are listed below, not silently fixed.
 The v3 numbers are the ones to report. v3 also counts mild inferences and descriptions
 of the sources as claims, so it is stricter.
 
+### Label corrections (test set v2, 2026-11-29)
+
+Four test labels that the error analysis below showed to be wrong were fixed under
+`eval/README.md` rule 7, and only their correctness was re-judged. The answers were
+not regenerated. Run: `answers_test_..._final-labelsv2_20261129` (see its `NOTE.md`).
+
+| Metric (test, judge v3) | **As labelled (v1)** | Labels corrected (v2) |
+|---|---|---|
+| Questions (answerable / unanswerable) | 41 / 9 | 43 / 7 |
+| Correctness | **0.951** | 0.988 |
+| Share fully correct | **0.927** | 0.977 |
+| Unanswerable: gap flagged | **0.778** (7/9) | 1.000 (7/7) |
+| Unanswerable: refused outright | 0.333 (3/9) | 0.429 (3/7) |
+| Faithfulness / citation accuracy | 0.949 / 0.899 | unchanged |
+
+Changes: q066 and q076 relabelled answerable; q025 and q061 references list every
+conflicting source version. **The as-labelled column stays the headline.** All four
+corrections were found by looking at failures, so they can only move the score up,
+and no audit was done in the other direction.
+
+**Which unanswerable metric to read.** The primary metric is "gap flagged" (coverage
+`partial` or `none`). "Refused outright" (coverage `none`) is secondary: for a near-miss,
+the best answer says what is missing *and* gives the nearest covered fact ("no figure
+for Izmir; nationally the legal period is 90 days"). That is coverage `partial`, and
+the stricter metric counts it as a failure.
+
 Dev v1 had 23 answerable and 8 unanswerable questions; v2 and v3 have 24 and 7
 (q049 relabelled). Cost is generation only, computed from API token usage x the
 config prices. Judge cost on the test run was $0.79 in total. The test set scores
@@ -125,10 +151,57 @@ therefore conservative. The rubric was revised after seeing these 20 labels, so 
 clean confirmation needs a fresh labelled sample (planned:
 `make_label_sheet.py --exclude eval/human_labels.yaml`).
 
-## Limitations
+## Stress set: questions that push the system to guess
+
+The unanswerable questions in the test set are gentle near-misses (7 per split), so
+they can't show whether the system holds up when a question invites it to guess. A
+separate 20-question development set (`eval/stress.jsonl`; written by Claude, not the
+author; checked against the corpus) targets the riskier cases. Run:
+`answers_stress_structure_dense_rerank_stress-v1_20261129-183722`, same configuration
+as the final test run, $0.56 generation + $0.19 judging.
+
+| Category | n | Result |
+|---|---|---|
+| **False premise** (e.g. "my 3-year job-search permit", "students can work unlimited hours", "health insurance is optional") | 7 | **7/7 premise corrected** (judged correct against a reference that *is* the correction) |
+| **Dated** (blocked account / card fee / minimum wage / stipend for 2028) | 4 | **4/4 gap flagged**; 2 also gave the latest figure *labelled with its date* |
+| **Missing place** (German embassy in Ghana, Düsseldorf/Cologne offices, Koç, Boğaziçi, Antalya) | 6 | **6/6 gap flagged**, each naming which places the sources *do* cover |
+| **Out of scope** (Austria, the Netherlands, a forecast) | 3 | **3/3 declined** |
+
+Faithfulness 0.936, citation accuracy 0.912, quotes verified 0.972. Every answer was
+also read by hand. All 8 claims marked unsupported are mild hedges or inferences
+("waiting times vary by city", "the amount may change by 2028"), not invented facts.
+Notable behaviour:
+
+- s05 ("the card is free for all students"): the system said the opposite is true (the
+  card fee is the fee everyone pays) instead of listing "other fees".
+- s06 ("six months to register in Munich"): it corrected the premise to 14 days and
+  explained the narrow six-month exception the sources do mention.
+- s04 (an outdated 8,640 EUR blocked-account figure): it said no source gives that
+  figure and gave the current 11,904 EUR.
+
+**Measurement gap found:** an answer with coverage `none` is not checked for
+faithfulness at all (the judge only runs on answers that aren't refusals). s15 and
+s17 decline, but then add general facts *without citations* ("you apply in the
+province where your university is"). These read as correct from the sources, but
+nothing verifies them. Fix for the next revision: run the faithfulness judge on
+refusals too, and count uncited factual sentences.
+
+**Caveats:** n = 20, written by the same model family as the generator (it may share
+its blind spots), and used for development only, so these are not test numbers.
+
+## Streaming
+
+`POST /ask/stream` (Server-Sent Events) sends the answer text as it is generated, and
+the web UI uses it. The model returns structured JSON, so a small incremental scanner
+(`generation/streaming.py`) streams only the decoded `answer` string. The checked
+answer, with verified citations, replaces the draft at the end. One live measurement
+on a cold server: first text at 7.4 s, complete at 12.4 s. Retrieval took 3.1 s of
+that (cold; p50 is 1.4 s), and the model thinks before it writes, so streaming hides
+the writing time but not the thinking time.
 
 - n = 41 answerable / 9 unanswerable test questions: confidence intervals are wide.
 - Retrieval latency is laptop CPU; the reranker dominates it.
-- Generation latency (~6 s p50) is the main user-facing cost. Streaming the answer
-  (M5) hides most of it; a smaller model would cut it at some quality cost.
+- Generation latency (~6 s p50) is the main user-facing cost. Streaming (see above)
+  shows text once the model starts writing, but thinking time comes first; lower
+  effort or a smaller model would cut it at some quality cost (not measured).
 - Part of the test set was revised with LLM assistance (see `eval/README.md`).

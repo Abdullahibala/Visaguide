@@ -314,11 +314,15 @@
   answerable: true
   country: turkiye
   type: factoid
-  answer: A short-term residence permit may be available if the application is made within six months of graduation; it can be issued once for up to one year.
+  answer: A short-term residence permit for graduates, applied for within six months of graduation. The sources conflict on its length - the migration authority says it is issued only once for at most one year; METU says it can be extended for one more year. An answer giving either version with its source, or flagging the conflict, is correct.
   gold:
   - doc: tu_2dba99a087
     quote: If the foreigners apply within six months upon graduation for this purpose, the residence permit is issued only once. It can be issued maximum for one year
     group: a
+  - doc: tu_c4364e099d
+    quote: After one year, this permit can be extended for an additional one year if the person applies before the permit expires or within 90 days after it expires.
+    group: a
+  notes: 'Revised 2026-11-29 (after the test run): source conflict - the reference listed only the migration authority version. See docs/answer_findings.md, "Label corrections".'
 
 - id: q027
   question: Do all foreign students in Türkiye have to pay the residence permit document fee, or are some nationalities exempt?
@@ -668,11 +672,18 @@
   answerable: true
   country: germany
   type: conditional
-  answer: The Study in Germany page says the permit is initially issued for at least one year and no more than two years, and it can be extended based on regular study progress.
+  answer: No. It is issued for a limited period and must be extended during the degree. The sources differ on the period - Study in Germany says at least one and at most two years initially; Hamburg says at most two years; Munich says usually three years. An answer giving any of these with its source, or flagging the difference, is correct.
   gold:
   - doc: ge_5fbc6c4a07
     quote: It is initially issued for at least one year and no more than two years, but it can be extended.
     group: a
+  - doc: ge_4c2aa9f5cc
+    quote: maximum of two years and must therefore be regularly extended during the study period.
+    group: a
+  - doc: ge_6b724137d0
+    quote: The residence permit for study is usually granted for three years and can be extended.
+    group: a
+  notes: 'Revised 2026-11-29 (after the test run): source conflict - the reference listed only the Study in Germany version. See docs/answer_findings.md, "Label corrections".'
 
 - id: q065
   question: How many hours per week may I work in Germany before I have to pay the same insurance contributions as German students?
@@ -687,11 +698,18 @@
 
 - id: q066
   question: Do Turkish student visa applicants from every country pay the same visa application fee?
-  answerable: false
+  answerable: true
   country: turkiye
   type: conditional
-  answer: The corpus says fees may be set with reciprocity taken into account, but does not provide a universal amount for every nationality.
-  notes: 'Near-miss: fee depends on nationality and reciprocity.'
+  answer: No. Visa fees and fee exemptions depend on nationality (set by the Ministry on the reciprocity principle); for example, the Miami consulate lists a higher single-entry fee for US citizens and refugee travel document holders.
+  gold:
+  - doc: tu_5b22c289e1
+    quote: Countries that are exempted from residence permit fees and countries exempted from a single entry visa fee are determined by the Ministry in accordance with the reciprocity principle.
+    group: a
+  - doc: tu_7259350e44
+    quote: 'Single Entry: $60.00($185.00 refugee travel document holders/ USA citizens).'
+    group: a
+  notes: 'Revised 2026-11-29 (after the test run): was labelled unanswerable, but the corpus answers it (fees differ by nationality). Originally: near-miss, fee depends on nationality and reciprocity.'
 
 - id: q067
   question: My German D visa runs out soon. When do I need to apply for the residence permit?
@@ -753,11 +771,15 @@
 
 - id: q076
   question: How many years can a German graduate's post-study residence permit be extended beyond its initial 18-month job-search period?
-  answerable: false
+  answerable: true
   country: germany
   type: factoid
-  answer: The sources state an 18-month job-search period but do not describe an extension for continued job search beyond that period.
-  notes: Near-miss distinguishes post-study job-search rules from another residence purpose.
+  answer: It can't be. An extension beyond 18 months for further job search is not possible; after that, a residence permit is only possible for another purpose such as employment.
+  gold:
+  - doc: ge_b4449e70da
+    quote: An extension of the residence permit for more than 18 months for the purpose of further job search is not possible.
+    group: a
+  notes: 'Revised 2026-11-29 (after the test run): was labelled unanswerable, but Service Berlin states the answer explicitly. Originally: near-miss distinguishing post-study job-search rules from another residence purpose.'
 
 - id: q077
   question: If I want to stay and look for work after graduating, how do the options in Germany and Türkiye compare?

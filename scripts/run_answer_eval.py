@@ -82,7 +82,9 @@ def mean(values: list) -> float:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", choices=["test", "dev", "all"], default="test")
+    ap.add_argument("--split", choices=["test", "dev", "stress", "all"], default="test")
+    ap.add_argument("--testset", type=Path, default=TESTSET,
+                    help="questions file (eval/stress.jsonl for the stress set)")
     ap.add_argument("--chunking", default=None)
     ap.add_argument("--mode", default=None)
     ap.add_argument("--top-k", type=int, default=0, help="chunks given to the LLM "
@@ -98,7 +100,8 @@ def main() -> None:
     chunking = args.chunking or cfg.retrieval.default_chunking
     mode = args.mode or cfg.retrieval.default_mode
     top_k = args.top_k or cfg.retrieval.top_k
-    with TESTSET.open(encoding="utf-8") as f:
+    testset = args.testset if args.testset.is_absolute() else ROOT / args.testset
+    with testset.open(encoding="utf-8") as f:
         questions = [q for q in map(json.loads, f)
                      if args.split == "all" or q["split"] == args.split]
     if args.limit:
@@ -115,7 +118,8 @@ def main() -> None:
         "split": args.split, "chunking": chunking, "mode": mode, "limit": args.limit,
         "generation": cfg.generation.model_dump(), "judge": cfg.judge.model_dump(),
         "top_k": top_k, "git_commit": git_commit(),
-        "testset_sha256": hashlib.sha256(TESTSET.read_bytes()).hexdigest()[:12],
+        "testset": str(testset.relative_to(ROOT)),
+        "testset_sha256": hashlib.sha256(testset.read_bytes()).hexdigest()[:12],
     }, indent=2), encoding="utf-8", newline="\n")
 
     # ---------- stage 1: generate ----------
@@ -187,6 +191,7 @@ def main() -> None:
         coverage = a.get("coverage") or ("none" if a["refused"] else "full")
         rows.append({
             "id": qid, "answerable": q["answerable"], "type": q["type"], "country": q["country"],
+            "category": q.get("category", ""),
             "refused": a["refused"], "coverage": coverage, "verdict": verdict,
             "correctness": CORRECTNESS_SCORE.get(verdict) if verdict else None,
             "faithfulness": faith, "citation_accuracy": cite_acc,
