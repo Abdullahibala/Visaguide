@@ -193,9 +193,10 @@ docs/            findings write-ups
   Some retrieval gold passages are still incomplete, so recall is underestimated. Part of
   the test set was revised with LLM assistance, and the stress set was written by Claude.
   Both are documented in `eval/README.md`.
-- **Refusals aren't fact-checked:** the judge checks faithfulness only on answers that
-  aren't refusals. A "not found" answer that adds uncited general facts goes unchecked;
-  this showed up in the stress set.
+- **Refusals add uncited facts:** "not found" answers are now fact-checked too. None
+  states a wrong fact, but they often add nearby facts without citations (24 in 8 stress
+  refusals), and the UI shows no source list for them. A prompt fix is proposed in the
+  findings but not applied.
 - **Judge validation:** rubric v3 was revised after seeing the 20 human labels, so its
   agreement (κ 0.41 on faithfulness) needs a fresh labelled sample to confirm.
 - **The corpus is a snapshot.** Undated or older sources can be quoted for questions

@@ -131,3 +131,16 @@ def faithfulness_scores(claims: list[dict]) -> tuple[float | None, float | None]
     n = len(claims)
     return (sum(c["supported_by_any"] for c in claims) / n,
             sum(c["supported_by_cited"] for c in claims) / n)
+
+
+def claim_counts(claims: list[dict]) -> dict:
+    """Counts used to fact-check refusals (coverage "none") as well as answers.
+
+    A refusal should only say what is missing. Any claim the judge still finds in it
+    is a fact the student may act on, so it needs the same check as an answer:
+      n_claims       - factual claims (absence statements and disclaimers excluded)
+      n_uncited      - claims with no [S#] marker at all
+      n_unsupported  - claims no retrieved source states (supported_by_any false)"""
+    return {"n_claims": len(claims),
+            "n_uncited": sum(not c.get("cited_sources") for c in claims),
+            "n_unsupported": sum(not c["supported_by_any"] for c in claims)}

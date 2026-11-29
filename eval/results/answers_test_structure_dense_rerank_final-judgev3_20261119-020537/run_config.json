@@ -19,5 +19,11 @@
   },
   "top_k": 8,
   "git_commit": "ccb82b8",
-  "testset_sha256": "0607fd0d6cd3"
+  "testset_sha256": "0607fd0d6cd3",
+  "resumed": [
+    {
+      "at": "2026-11-29 19:00",
+      "git_commit": "181c14b"
+    }
+  ]
 }

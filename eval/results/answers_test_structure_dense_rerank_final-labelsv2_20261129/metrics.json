@@ -11,6 +11,12 @@
   "refusal_recall_unanswerable": 0.42857142857142855,
   "gap_flagged_unanswerable": 1.0,
   "false_refusal_rate_answerable": 0.0,
+  "refusals_checked": 3,
+  "refusals_with_claims": 2,
+  "refusals_with_unsupported_claims": 1,
+  "refusal_faithfulness": 0.75,
+  "uncited_claims_in_refusals": 3,
+  "uncited_claims_in_answers": 35,
   "partial_rate_answerable": 0.0,
   "latency_total_p50_ms": 7375.15,
   "latency_total_p95_ms": 10329.769999999999,
@@ -19,7 +25,7 @@
   "latency_retrieval_p50_ms": 1375.65,
   "cost_per_query_usd_mean": 0.02791384,
   "cost_per_query_usd_p95": 0.0343682,
-  "judge_cost_total_usd": 0.8338680000000003,
+  "judge_cost_total_usd": 0.8640440000000003,
   "generation_cost_total_usd": 1.395692,
   "errors": 0
 }

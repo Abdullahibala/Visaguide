@@ -40,9 +40,10 @@ API spend across these sessions: about $0.80.
 ## What's left
 
 1. ~~Merge into `main`~~ - done 2026-11-29.
-2. **Fact-check refusals:** run the faithfulness judge on coverage-`none` answers too,
-   and count uncited factual sentences. The stress set showed refusals that add
-   uncited general facts (s15, s17), and today nothing checks them.
+2. ~~Fact-check refusals~~ - done (all answers are judged; old runs backfilled; see
+   `docs/answer_findings.md`, "Fact-checking refusals"). No wrong facts found, but
+   refusals add uncited facts. **Next:** a prompt fix (cite any related facts and set
+   coverage `partial`, or state only what is missing), validated on dev + stress.
 3. **Fresh human labels:** 20 new ones, to confirm judge rubric v3 without the bias
    of having tuned it on the first 20:
    `python scripts/make_label_sheet.py --exclude eval/human_labels.yaml`. This needs a

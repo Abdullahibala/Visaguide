@@ -179,12 +179,47 @@ Notable behaviour:
 - s04 (an outdated 8,640 EUR blocked-account figure): it said no source gives that
   figure and gave the current 11,904 EUR.
 
-**Measurement gap found:** an answer with coverage `none` is not checked for
-faithfulness at all (the judge only runs on answers that aren't refusals). s15 and
-s17 decline, but then add general facts *without citations* ("you apply in the
-province where your university is"). These read as correct from the sources, but
-nothing verifies them. Fix for the next revision: run the faithfulness judge on
-refusals too, and count uncited factual sentences.
+**Measurement gap found, then closed:** an answer with coverage `none` used to get no
+faithfulness check at all. s15 and s17 decline, then add general facts *without
+citations*. See "Fact-checking refusals" below.
+
+## Fact-checking refusals
+
+`run_answer_eval.py` now runs the faithfulness judge on every answer, including
+refusals. Older runs were backfilled without regenerating anything (21 judge calls,
+$0.22), and every metric that existed before is unchanged. The new metrics are kept
+separate, so `faithfulness` still means "over answers" and stays comparable:
+
+| Run | Refusals | With factual claims | With an unsupported claim | Faithfulness of refusals | Uncited claims in refusals |
+|---|---|---|---|---|---|
+| Test (final, as labelled) | 3 | 3 | 1 | 0.87 | 4 |
+| Dev v3 | 7 | 4 | 0 | 1.00 | 6 |
+| Stress | 8 | 8 | 6 | 0.75 | 24 |
+
+Every unsupported claim was read by hand and checked against the retrieved chunks.
+**None is a wrong fact about visas.** They fall into four groups:
+
+- **Judge errors:** q046's "6.500 TL at Bachelor's level" is in source S6. s20's "none
+  of the sources announces an increase" is an absence statement the rubric should
+  ignore.
+- **Glosses from general knowledge:** "PMM is Türkiye's migration authority" (s09),
+  "VisaGuide only covers Germany and Türkiye" (s19).
+- **Hedges / reasoning about applicability:** "requirements differ between missions,
+  so those lists can't be assumed to apply to Ghana" (s12, s18).
+- **One extrapolated pointer:** s17 says to look up the Antalya office's hours on
+  e-ikamet.goc.gov.tr. The site is in the sources; that it lists office hours isn't.
+
+**The real finding is uncited content, not wrong content.** "Not found" answers routinely
+add nearby facts (24 uncited claims in 8 stress refusals) without `[S#]` markers. With
+coverage `none`, the UI shows no source list, so the student gets facts they can't check.
+Prompt rule 3 asks for "no citations" in a refusal, which is what pushes these facts out
+uncited. **Suggested fix (not applied):** if a refusal adds related facts, cite them and
+set coverage to `partial`; otherwise state only what is missing. This is a prompt change,
+so it needs a dev + stress run before any test run.
+
+**Judge noise:** the same three refusals were judged twice, in the v1- and v2-label runs,
+and the claim splits differed (q078: 2 claims, then 0; q046: 5, then 6). With n this small,
+treat the refusal numbers as indicative.
 
 **Caveats:** n = 20, written by the same model family as the generator (it may share
 its blind spots), and used for development only, so these are not test numbers.

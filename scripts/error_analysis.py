@@ -25,8 +25,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from visaguide.config import ROOT
 from visaguide.evaluation.retrieval_metrics import matches
+from visaguide.evaluation.runs import resolve_questions_file
 
 
 def severity(r: dict) -> int:
@@ -47,6 +47,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--n", type=int, default=10)
+    ap.add_argument("--testset", type=Path, default=None,
+                    help="questions file (default: the one the run recorded)")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -56,7 +58,13 @@ def main() -> None:
 
     rows = load("per_question.jsonl")
     answers, judged = load("answers.jsonl"), load("judgments.jsonl")
-    with (ROOT / "eval" / "testset.jsonl").open(encoding="utf-8") as f:
+    # The questions this run was scored against (test v1/v2, stress...), not
+    # whatever eval/testset.jsonl holds today.
+    try:
+        questions_file = resolve_questions_file(args.run, args.testset)
+    except ValueError as e:
+        sys.exit(str(e))
+    with questions_file.open(encoding="utf-8") as f:
         qs = {q["id"]: q for q in map(json.loads, f)}
 
     cases = []

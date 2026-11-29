@@ -5,7 +5,7 @@ import pytest
 from visaguide.chunking import Chunk
 from visaguide.config import Price
 from visaguide.evaluation.agreement import cohen_kappa, raw_agreement
-from visaguide.evaluation.judge import faithfulness_scores
+from visaguide.evaluation.judge import claim_counts, faithfulness_scores
 from visaguide.generation.answer import RAGPipeline, verify_citations
 from visaguide.generation.llm import LLMResponse, Usage
 from visaguide.generation.prompts import build_user_prompt
@@ -118,3 +118,12 @@ def test_kappa_perfect_chance_and_known_value():
     b = ["y"] * 8 + ["n"] * 2 + ["y"] * 3 + ["n"] * 7
     assert raw_agreement(a, b) == 0.75
     assert cohen_kappa(a, b) == pytest.approx((0.75 - 0.5) / 0.5)
+
+
+def test_claim_counts_flags_uncited_and_unsupported_claims():
+    def c(cited, by_any):
+        return {"claim": "x", "cited_sources": cited, "supported_by_cited": bool(cited),
+                "supported_by_any": by_any}
+    claims = [c(["S1"], True), c([], True), c([], False)]
+    assert claim_counts(claims) == {"n_claims": 3, "n_uncited": 2, "n_unsupported": 1}
+    assert claim_counts([]) == {"n_claims": 0, "n_uncited": 0, "n_unsupported": 0}

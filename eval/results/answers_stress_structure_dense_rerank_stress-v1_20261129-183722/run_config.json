@@ -20,5 +20,11 @@
   "top_k": 8,
   "git_commit": "13ac767",
   "testset": "eval\\stress.jsonl",
-  "testset_sha256": "2573b1712be8"
+  "testset_sha256": "2573b1712be8",
+  "resumed": [
+    {
+      "at": "2026-11-29 19:01",
+      "git_commit": "181c14b"
+    }
+  ]
 }

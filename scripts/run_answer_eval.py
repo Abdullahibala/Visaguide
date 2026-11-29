@@ -11,6 +11,10 @@ reads saved answers, so you can re-judge without paying to regenerate.
 Metrics
   refusal      - unanswerable questions: strict refusal (coverage "none") and
                  gap flagged (coverage "none" or "partial")
+  refusal fact-check - refusals are judged for faithfulness too: any factual claim
+                 a "not found" answer still makes must be supported, and should be
+                 cited. Reported separately, so `faithfulness` keeps its meaning
+                 (answers only) and stays comparable with earlier runs
                  answerable questions: false-refusal rate, partial-answer rate
   correctness  - judge vs reference: correct=1, partial=0.5, incorrect=0
                  (over all answerable questions; a refusal there scores 0)
@@ -39,11 +43,13 @@ from visaguide.chunking import Chunk
 from visaguide.config import ROOT, load_config
 from visaguide.evaluation.judge import (
     CORRECTNESS_SCORE,
+    claim_counts,
     faithfulness_scores,
     judge_correctness,
     judge_faithfulness,
 )
 from visaguide.evaluation.retrieval_metrics import matches
+from visaguide.evaluation.runs import resolve_questions_file, run_config
 from visaguide.generation.answer import RAGPipeline
 from visaguide.generation.llm import make_llm
 from visaguide.generation.prompts import build_sources_block
@@ -82,14 +88,16 @@ def mean(values: list) -> float:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", choices=["test", "dev", "stress", "all"], default="test")
-    ap.add_argument("--testset", type=Path, default=TESTSET,
-                    help="questions file (eval/stress.jsonl for the stress set)")
+    ap.add_argument("--split", choices=["test", "dev", "stress", "all"], default=None,
+                    help="default: test (on --resume: the run's own split)")
+    ap.add_argument("--testset", type=Path, default=None,
+                    help="questions file (eval/stress.jsonl for the stress set; "
+                         "on --resume: the run's own file)")
     ap.add_argument("--chunking", default=None)
     ap.add_argument("--mode", default=None)
     ap.add_argument("--top-k", type=int, default=0, help="chunks given to the LLM "
                     "(default: retrieval.top_k from config)")
-    ap.add_argument("--limit", type=int, default=0, help="only the first N questions")
+    ap.add_argument("--limit", type=int, default=None, help="only the first N questions")
     ap.add_argument("--resume", type=Path, help="existing results folder to continue")
     ap.add_argument("--skip-judge", action="store_true")
     ap.add_argument("--tag", default="")
@@ -97,10 +105,32 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
 
     cfg = load_config()
-    chunking = args.chunking or cfg.retrieval.default_chunking
-    mode = args.mode or cfg.retrieval.default_mode
-    top_k = args.top_k or cfg.retrieval.top_k
-    testset = args.testset if args.testset.is_absolute() else ROOT / args.testset
+    if args.resume:
+        # A resumed run keeps its own settings. Defaults from this command line would
+        # otherwise score (and pay for) a different question set into the folder.
+        rc = run_config(args.resume)
+        given = {"split": args.split, "chunking": args.chunking, "mode": args.mode,
+                 "top_k": args.top_k or None, "limit": args.limit}
+        conflicts = {k: (v, rc.get(k)) for k, v in given.items()
+                     if v is not None and k in rc and v != rc[k]}
+        if conflicts:
+            sys.exit(f"--resume {args.resume.name}: these options differ from the run's own "
+                     f"settings (given, recorded): {conflicts}. Drop them to resume as recorded.")
+        try:
+            testset = resolve_questions_file(args.resume, args.testset)
+        except ValueError as e:
+            sys.exit(str(e))
+        args.split = rc.get("split", args.split or "test")
+        chunking, mode = rc.get("chunking", args.chunking), rc.get("mode", args.mode)
+        top_k, args.limit = rc.get("top_k", args.top_k), rc.get("limit", args.limit or 0)
+    else:
+        args.split, args.limit = args.split or "test", args.limit or 0
+        testset = args.testset or TESTSET
+        testset = testset if testset.is_absolute() else ROOT / testset
+        chunking, mode, top_k = args.chunking, args.mode, args.top_k
+    chunking = chunking or cfg.retrieval.default_chunking
+    mode = mode or cfg.retrieval.default_mode
+    top_k = top_k or cfg.retrieval.top_k
     with testset.open(encoding="utf-8") as f:
         questions = [q for q in map(json.loads, f)
                      if args.split == "all" or q["split"] == args.split]
@@ -114,13 +144,24 @@ def main() -> None:
         out = ROOT / "eval" / "results" / (
             f"answers_{args.split}_{chunking}_{mode}{tag}_{datetime.now():%Y%m%d-%H%M%S}")
         out.mkdir(parents=True)
-    (out / "run_config.json").write_text(json.dumps({
+    config_path = out / "run_config.json"
+    if config_path.exists():
+        # Resuming: keep the original run's config (commit, test set hash) and record
+        # the resume, so a backfill never rewrites where the results came from.
+        rc = json.loads(config_path.read_text(encoding="utf-8"))
+        rc.setdefault("resumed", []).append({"at": f"{datetime.now():%Y-%m-%d %H:%M}",
+                                             "git_commit": git_commit(),
+                                             "testset": testset.relative_to(ROOT).as_posix(),
+                                             "skip_judge": args.skip_judge})
+        config_path.write_text(json.dumps(rc, indent=2), encoding="utf-8", newline="\n")
+    else:
+        config_path.write_text(json.dumps({
         "split": args.split, "chunking": chunking, "mode": mode, "limit": args.limit,
         "generation": cfg.generation.model_dump(), "judge": cfg.judge.model_dump(),
         "top_k": top_k, "git_commit": git_commit(),
-        "testset": str(testset.relative_to(ROOT)),
+        "testset": testset.relative_to(ROOT).as_posix(),
         "testset_sha256": hashlib.sha256(testset.read_bytes()).hexdigest()[:12],
-    }, indent=2), encoding="utf-8", newline="\n")
+        }, indent=2), encoding="utf-8", newline="\n")
 
     # ---------- stage 1: generate ----------
     ans_path = out / "answers.jsonl"
@@ -141,7 +182,8 @@ def main() -> None:
     # ---------- stage 2: judge ----------
     jud_path = out / "judgments.jsonl"
     if not args.skip_judge:
-        judged = {r["id"] for r in read_jsonl(jud_path)}
+        prior = {r["id"]: r for r in read_jsonl(jud_path)}
+        judged = set(prior)
         with (cfg.paths.index_dir / chunking / "chunks.jsonl").open(encoding="utf-8") as f:
             chunks_by_id = {c["chunk_id"]: Chunk(**c) for c in map(json.loads, f)}
         with cfg.paths.manifest.open(encoding="utf-8") as f:
@@ -151,13 +193,13 @@ def main() -> None:
             judge = judge or make_llm(cfg.judge)
             a, q = answers[qid], qs[qid]
             row = {"id": qid, "faithfulness": None, "correctness": None, "judge_cost_usd": 0.0}
-            if not a["refused"]:
-                chunks = [chunks_by_id[r["chunk_id"]] for r in a["retrieved"]]
-                fj = judge_faithfulness(judge, build_sources_block(chunks, retrieved_at),
-                                        a["answer"])
-                row["faithfulness"] = fj.raw
-                row["judge_cost_usd"] += fj.response.usage.cost_usd(
-                    cfg.pricing_usd_per_mtok.get(fj.response.model)) or 0.0
+            # Refusals too: a "not found" answer can still state facts.
+            chunks = [chunks_by_id[r["chunk_id"]] for r in a["retrieved"]]
+            fj = judge_faithfulness(judge, build_sources_block(chunks, retrieved_at),
+                                    a["answer"])
+            row["faithfulness"] = fj.raw
+            row["judge_cost_usd"] += fj.response.usage.cost_usd(
+                cfg.pricing_usd_per_mtok.get(fj.response.model)) or 0.0
             if q["answerable"] and not a["refused"]:
                 cj = judge_correctness(judge, q["question"], q["reference_answer"], a["answer"])
                 row["correctness"] = cj.raw
@@ -166,6 +208,24 @@ def main() -> None:
             append_jsonl(jud_path, row)
             print(f"[judge {n}] {qid} "
                   f"{(row['correctness'] or {}).get('verdict', '-')} ${row['judge_cost_usd']:.4f}")
+
+        # Backfill: runs judged before refusals were fact-checked have no faithfulness
+        # for their refusals. Judge just that; the new row (same id, appended) wins.
+        backfill = [i for i, r in prior.items() if i in answers and i in qs
+                    and answers[i]["refused"] and r.get("faithfulness") is None]
+        for n, qid in enumerate(backfill, 1):
+            judge = judge or make_llm(cfg.judge)
+            a = answers[qid]
+            chunks = [chunks_by_id[r["chunk_id"]] for r in a["retrieved"]]
+            fj = judge_faithfulness(judge, build_sources_block(chunks, retrieved_at), a["answer"])
+            cost = fj.response.usage.cost_usd(
+                cfg.pricing_usd_per_mtok.get(fj.response.model)) or 0.0
+            row = {**prior[qid], "faithfulness": fj.raw,
+                   "judge_cost_usd": (prior[qid].get("judge_cost_usd") or 0.0) + cost,
+                   "refusal_backfill": f"{datetime.now():%Y-%m-%d}"}
+            append_jsonl(jud_path, row)
+            print(f"[refusal fact-check {n}/{len(backfill)}] {qid} "
+                  f"{len((fj.raw or {}).get('claims') or [])} claims ${cost:.4f}")
 
     # ---------- stage 3: aggregate ----------
     judgments = {r["id"]: r for r in read_jsonl(jud_path)}
@@ -176,6 +236,9 @@ def main() -> None:
             continue
         claims = ((j.get("faithfulness") or {}).get("claims")) or []
         faith, cite_acc = faithfulness_scores(claims) if not a["refused"] else (None, None)
+        checked = j.get("faithfulness") is not None
+        counts = (claim_counts(claims) if checked
+                  else {"n_claims": None, "n_uncited": None, "n_unsupported": None})
         if q["answerable"]:
             verdict = "incorrect" if a["refused"] else (j.get("correctness") or {}).get("verdict")
         else:
@@ -198,6 +261,9 @@ def main() -> None:
             "quote_verified": (sum(c["quote_verified"] for c in cits) / len(cits)
                                if cits else None),
             "gold_cite": gold_cite, "n_citations": len(cits),
+            "fact_checked": checked, **counts,
+            "refusal_faithfulness": (faithfulness_scores(claims)[0]
+                                     if a["refused"] and checked else None),
             "latency_total_ms": a["timings_ms"]["total"],
             "latency_retrieval_ms": a["timings_ms"]["retrieval"],
             "latency_generation_ms": a["timings_ms"]["generation"],
@@ -220,6 +286,14 @@ def main() -> None:
         "refusal_recall_unanswerable": mean([r["refused"] for r in una_rows]),
         "gap_flagged_unanswerable": mean([r["coverage"] != "full" for r in una_rows]),
         "false_refusal_rate_answerable": mean([r["refused"] for r in ans_rows]),
+        # Refusal fact-check (over refusals the judge has checked).
+        "refusals_checked": sum(r["refused"] and r["fact_checked"] for r in rows),
+        "refusals_with_claims": sum(r["refused"] and (r["n_claims"] or 0) > 0 for r in rows),
+        "refusals_with_unsupported_claims": sum(r["refused"] and (r["n_unsupported"] or 0) > 0
+                                                for r in rows),
+        "refusal_faithfulness": mean([r["refusal_faithfulness"] for r in rows]),
+        "uncited_claims_in_refusals": sum(r["n_uncited"] or 0 for r in rows if r["refused"]),
+        "uncited_claims_in_answers": sum(r["n_uncited"] or 0 for r in rows if not r["refused"]),
         "partial_rate_answerable": mean([r["coverage"] == "partial" for r in ans_rows]),
         "latency_total_p50_ms": pct([r["latency_total_ms"] for r in rows], 50),
         "latency_total_p95_ms": pct([r["latency_total_ms"] for r in rows], 95),
@@ -236,7 +310,7 @@ def main() -> None:
         for r in rows:
             f.write(json.dumps(r) + "\n")
     (out / "metrics.json").write_text(json.dumps(m, indent=2), encoding="utf-8", newline="\n")
-    print(f"\nResults in {out.relative_to(ROOT)}")
+    print(f"\nResults in {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
     for k, v in m.items():
         print(f"  {k:32s} {v:.4f}" if isinstance(v, float) else f"  {k:32s} {v}")
 
