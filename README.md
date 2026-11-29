@@ -6,6 +6,9 @@ study visas, residence permits, work rules, finances and registration in **Germa
 its sources with quotes that are checked verbatim against the retrieved text. When the
 sources don't cover a question, the assistant says so instead of guessing.
 
+**Live demo:** https://visaguide-531241058472.europe-west1.run.app (the first question
+after an idle period can take ~30 s while the models load).
+
 > Not legal advice. Rules change; the corpus is a snapshot with a `retrieved_at` date
 > per source.
 
@@ -118,6 +121,19 @@ question ──► bge-small dense search (top 50) ──► MiniLM cross-encode
 - Run a single instance (`--max-instances 1`): limits and the budget are in memory.
 - Set a monthly spend limit on the API key in the Anthropic console. The in-app budget
   resets on restart; the console limit is the real backstop.
+
+The live demo was deployed like this (secrets in Secret Manager, readable only by the
+service's runtime account; `.gcloudignore` keeps `.env` out of the build upload):
+
+```bash
+gcloud builds submit --region europe-west1 --machine-type=e2-highcpu-8 \
+  --tag europe-west1-docker.pkg.dev/$PROJECT/visaguide/api:$COMMIT .
+gcloud run deploy visaguide --region europe-west1 \
+  --image europe-west1-docker.pkg.dev/$PROJECT/visaguide/api:$COMMIT \
+  --allow-unauthenticated --max-instances 1 --cpu 2 --memory 2Gi --cpu-boost \
+  --set-env-vars TRUSTED_PROXY_HOPS=1,GIT_COMMIT=$COMMIT,VISAGUIDE_ENV=production \
+  --set-secrets ANTHROPIC_API_KEY=anthropic-api-key:latest,IP_HASH_SALT=ip-hash-salt:latest
+```
 
 All tunable settings are in [`configs/default.yaml`](configs/default.yaml). To use
 another config file, pass `--config <file>` to the scripts or set `VISAGUIDE_CONFIG`

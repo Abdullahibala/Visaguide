@@ -1,0 +1,25 @@
+# Files NOT uploaded to Cloud Build (gcloud builds submit / gcloud run deploy --source).
+# Secrets never leave this machine; the image gets them from Secret Manager at runtime.
+.gcloudignore
+.env
+.env.*
+!.env.example
+.claude/
+
+.git
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+test-results/
+
+# Rebuilt inside the image or not needed there.
+data/raw/
+data/index/
+data/index_multilingual/
+eval/
+tests/
+logs/
+docs/
