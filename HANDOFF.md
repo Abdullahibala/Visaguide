@@ -68,8 +68,9 @@ the index with the scripts in `scripts/`.
 4. **Test set revision:** source-conflict questions need reference answers listing
    every version (q025, q061).
 5. **Answer streaming** in the API to hide ~6 s generation latency (planned in M4
-   findings; not verified whether the service already streams).
-6. **README** at the repo root (none exists yet).
+   findings; the service does not stream yet: `/ask` returns the full answer).
+6. ~~README at the repo root~~ — added (`README.md`). Update its results table if the
+   reporting fix in item 1 changes the headline numbers.
 
 ## Known issues
 
