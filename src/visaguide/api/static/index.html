@@ -5,88 +5,210 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VisaGuide</title>
 <meta name="description" content="Cited answers about study visas and residence permits in Germany and Türkiye, from official sources only.">
+<meta name="color-scheme" content="light dark">
 <style>
   :root {
-    --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #5f6368; --line: #e3e3df;
-    --accent: #1a5fb4; --accent-soft: #e8f0fb; --ok: #1f7a3a; --ok-soft: #e6f4ea;
-    --warn: #8a5a00; --warn-soft: #fdf3dc; --bad: #a3261e; --bad-soft: #fbe9e7; --on-accent: #ffffff;
+    --bg: #f6f6f3; --surface: #ffffff; --surface-2: #f0f1ee; --text: #1b1c1e; --muted: #5c6066;
+    --line: #e1e2dd; --line-strong: #c9cbc4;
+    --accent: #1a5fb4; --accent-hover: #164f96; --accent-soft: #e7effa; --on-accent: #ffffff;
+    --ok: #1d7436; --ok-soft: #e5f3e9; --warn: #855600; --warn-soft: #fbf1d9;
+    --bad: #a3261e; --bad-soft: #fbe8e6;
+    --shadow: 0 1px 2px rgb(20 22 26 / 0.05), 0 4px 16px rgb(20 22 26 / 0.05);
+    --radius: 12px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141416; --card: #1d1d20; --text: #ececec; --muted: #a0a3a8; --line: #2f2f34;
-      --accent: #7fb0ff; --accent-soft: #1e2a3d; --ok: #7fd49a; --ok-soft: #1b2e22;
-      --warn: #f2c46d; --warn-soft: #33290f; --bad: #ff9a8f; --bad-soft: #3a1d1a; --on-accent: #0b1a2e;
+      --bg: #131416; --surface: #1b1c1f; --surface-2: #222327; --text: #ebebea; --muted: #a2a5ab;
+      --line: #2d2e33; --line-strong: #3d3f45;
+      --accent: #84b3ff; --accent-hover: #a3c6ff; --accent-soft: #1d293b; --on-accent: #0b1a2e;
+      --ok: #7fd49a; --ok-soft: #18291e; --warn: #f2c46d; --warn-soft: #30270f;
+      --bad: #ff9a8f; --bad-soft: #351b19;
+      --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--bg); color: var(--text);
-         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  form { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-  textarea { width: 100%; min-height: 84px; resize: vertical; font: inherit; color: inherit;
-             background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
-  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px;
-         margin-top: 10px; flex-wrap: wrap; }
-  .count { color: var(--muted); font-size: 0.85rem; }
-  button { font: inherit; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0;
-           border-radius: 8px; padding: 9px 18px; cursor: pointer; }
-  button:disabled { opacity: 0.55; cursor: wait; }
-  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
-  .chip { font-size: 0.85rem; color: var(--accent); background: var(--accent-soft); border: 0;
-          border-radius: 999px; padding: 5px 12px; cursor: pointer; font-weight: 500; }
-  #status { margin: 20px 2px 0; color: var(--muted); min-height: 1.5em; }
-  #status.error { color: var(--bad); }
-  .result { margin-top: 12px; background: var(--card); border: 1px solid var(--line);
-            border-radius: 12px; padding: 18px; }
-  .badge { display: inline-block; font-size: 0.8rem; font-weight: 600; border-radius: 6px;
-           padding: 2px 8px; margin-bottom: 10px; }
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         font-variant-numeric: tabular-nums; caret-color: var(--accent); }
+  ::selection { background: var(--accent-soft); color: var(--text); }
+  a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+  a:hover { color: var(--accent-hover); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  svg.i { width: 1em; height: 1em; flex: none; stroke: currentColor; fill: none; stroke-width: 2;
+          stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.14em; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+             white-space: nowrap; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 40px 16px 56px; }
+  header h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.015em; }
+  header p { color: var(--muted); margin: 0 0 24px; max-width: 60ch; text-wrap: pretty; }
+  header strong { color: var(--text); font-weight: 600; }
+
+  /* Ask box */
+  form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+         box-shadow: var(--shadow); transition: border-color 150ms ease-out; }
+  form:focus-within { border-color: var(--accent); }
+  textarea { display: block; width: 100%; min-height: 92px; max-height: 40vh; resize: none;
+             font: inherit; color: inherit; background: transparent; border: 0; padding: 16px 16px 8px;
+             border-radius: var(--radius) var(--radius) 0 0; }
+  textarea:focus { outline: none; }
+  textarea::placeholder { color: var(--muted); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+         padding: 8px 10px 10px 16px; }
+  .hint { color: var(--muted); font-size: 0.8125rem; }
+  .hint kbd { font: inherit; font-size: 0.75rem; border: 1px solid var(--line-strong);
+              border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+  .hint .count.near { color: var(--warn); font-weight: 600; }
+  @media (hover: none) { .hint .keys { display: none; } }
+  button { font: inherit; cursor: pointer; }
+  .primary { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--on-accent);
+             background: var(--accent); border: 0; border-radius: 8px; padding: 9px 18px; min-height: 40px;
+             transition: background-color 150ms ease-out; }
+  .primary:hover { background: var(--accent-hover); }
+  .primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .primary.stop { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .primary.stop:hover { background: var(--line); }
+
+  /* Suggestions */
+  .suggest { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+  .suggest h2 { font-size: 0.875rem; font-weight: 600; margin: 0 0 4px; color: var(--muted); }
+  .suggest ul { list-style: none; margin: 0; padding: 0; }
+  .suggest li + li { border-top: 1px solid var(--line); }
+  .suggest button { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+                    width: 100%; text-align: left; color: var(--text); background: none; border: 0;
+                    padding: 10px 2px; line-height: 1.4; border-radius: 6px; }
+  .suggest button svg { color: var(--muted); margin-top: 0.2em; transition: transform 150ms ease-out, color 150ms; }
+  .suggest button:hover { color: var(--accent); }
+  .suggest button:hover svg { color: var(--accent); transform: translateX(2px); }
+  @media (max-width: 600px) { .suggest { grid-template-columns: 1fr; gap: 16px; } }
+
+  /* Result */
+  #out { margin-top: 28px; }
+  .result { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+            box-shadow: var(--shadow); padding: 20px 20px 16px; }
+  .result h2 { font-size: 1.125rem; line-height: 1.35; margin: 0 0 10px; text-wrap: balance; }
+  .stage { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; margin: 0 0 14px; }
+  .skeleton span { display: block; height: 12px; border-radius: 6px; margin: 10px 0; background:
+                   linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%) 0 0 / 300% 100%;
+                   animation: shimmer 1.4s linear infinite; }
+  .skeleton span:nth-child(2) { width: 92%; } .skeleton span:nth-child(3) { width: 70%; }
+  @keyframes shimmer { to { background-position: -150% 0; } }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600;
+           border-radius: 999px; padding: 3px 10px 3px 8px; margin: 0 0 14px; }
   .badge.full { color: var(--ok); background: var(--ok-soft); }
   .badge.partial { color: var(--warn); background: var(--warn-soft); }
   .badge.none { color: var(--bad); background: var(--bad-soft); }
-  .answer { white-space: pre-wrap; margin: 0; }
-  .answer a { text-decoration: none; font-size: 0.75em; vertical-align: super; color: var(--accent);
-              font-weight: 600; padding: 0 1px; }
-  h2 { font-size: 1rem; margin: 22px 0 8px; }
-  ol.sources { margin: 0; padding: 0; list-style: none; }
-  ol.sources li { border-top: 1px solid var(--line); padding: 12px 0; scroll-margin-top: 16px; }
-  ol.sources li:target { background: var(--accent-soft); border-radius: 8px; padding: 12px 10px; }
-  .src-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .src-id { font-weight: 700; color: var(--accent); }
-  .src-head a { color: inherit; font-weight: 600; }
-  blockquote { margin: 6px 0 4px; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
-  .meta { font-size: 0.8rem; color: var(--muted); }
-  .meta .unverified { color: var(--bad); font-weight: 600; }
-  footer { margin-top: 28px; font-size: 0.85rem; color: var(--muted); }
-  .disclaimer { margin-top: 14px; font-size: 0.85rem; color: var(--muted); }
+  .answer { max-width: 68ch; overflow-wrap: anywhere; }
+  .answer p { margin: 0 0 12px; }
+  .answer ul, .answer ol { margin: 0 0 12px; padding-left: 1.3em; }
+  .answer li { margin: 4px 0; }
+  .answer li::marker { color: var(--muted); }
+  .draft { white-space: pre-wrap; margin: 0 0 12px; max-width: 68ch; overflow-wrap: anywhere; }
+  .draft::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 2px;
+                  vertical-align: -0.2em; background: var(--accent); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  a.cite { display: inline-block; font-size: 0.72em; font-weight: 600; line-height: 1; text-decoration: none;
+           color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 3px 4px;
+           margin: 0 1px; vertical-align: 0.25em; }
+  a.cite:hover { background: var(--accent); color: var(--on-accent); }
+  .next { color: var(--muted); font-size: 0.9rem; margin: 4px 0 12px; }
+
+  .sources { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .sources h3 { font-size: 0.9375rem; margin: 0 0 4px; }
+  .sources ol { list-style: none; margin: 0; padding: 0; }
+  .sources li { padding: 12px 0; border-radius: 8px; scroll-margin-top: 16px;
+                transition: background-color 250ms ease-out; }
+  .sources li + li { border-top: 1px solid var(--line); }
+  .sources li:target { background: var(--accent-soft); box-shadow: 0 0 0 8px var(--accent-soft); }
+  .src-head { display: flex; gap: 10px; align-items: baseline; }
+  .src-id { font-size: 0.75rem; font-weight: 700; color: var(--accent); background: var(--accent-soft);
+            border-radius: 4px; padding: 2px 5px; flex: none; }
+  .src-title { font-weight: 600; line-height: 1.35; }
+  .src-title a { color: var(--text); text-decoration: none; }
+  .src-title a:hover { color: var(--accent); text-decoration: underline; }
+  .src-title svg { color: var(--muted); margin-left: 4px; }
+  .src-meta { color: var(--muted); font-size: 0.8125rem; margin: 2px 0 0; }
+  blockquote { margin: 8px 0 0; padding: 0; color: var(--text); font-size: 0.9375rem; }
+  blockquote q { quotes: "“" "”"; }
+  .check { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 600;
+           margin-top: 3px; }
+  .check.ok { color: var(--ok); } .check.no { color: var(--bad); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px;
+             border-top: 1px solid var(--line); }
+  .ghost { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; font-weight: 500;
+           color: var(--text); background: var(--surface-2); border: 1px solid var(--line);
+           border-radius: 8px; padding: 6px 12px; min-height: 36px; transition: border-color 150ms; }
+  .ghost:hover { border-color: var(--line-strong); }
+  .disclaimer { color: var(--muted); font-size: 0.8125rem; margin: 12px 0 0; }
+
+  .alert { display: flex; gap: 12px; align-items: flex-start; color: var(--bad); background: var(--bad-soft);
+           border-radius: var(--radius); padding: 14px 16px; }
+  .alert svg { margin-top: 0.25em; }
+  .alert p { margin: 0 0 8px; color: var(--text); }
+  .alert .ghost { background: var(--surface); }
+
+  footer { margin-top: 40px; font-size: 0.8125rem; color: var(--muted); max-width: 68ch; }
+  footer strong { color: var(--text); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+</svg>
 <main>
-  <h1>VisaGuide</h1>
-  <p class="sub">Study visas, residence permits and university registration in <strong>Germany</strong>
-    and <strong>Türkiye</strong>, answered only from official sources, with the exact passage cited.</p>
+  <header>
+    <h1>VisaGuide</h1>
+    <p>Study visas, residence permits and university registration in <strong>Germany</strong>
+      and <strong>Türkiye</strong>, answered only from official sources, with the exact passage cited.</p>
+  </header>
 
   <form id="ask-form">
-    <label for="q" class="count">Your question</label>
-    <textarea id="q" name="question" maxlength="500" required
-              placeholder="e.g. How much money do I need in my blocked account for a German student visa?"></textarea>
-    <div class="row">
-      <span class="count"><span id="n">0</span>/500</span>
-      <button id="go" type="submit">Ask</button>
-    </div>
-    <div class="examples" aria-label="Example questions">
-      <button type="button" class="chip">How much money do I need in my blocked account for a German student visa?</button>
-      <button type="button" class="chip">Can international students in Türkiye work part-time?</button>
-      <button type="button" class="chip">I'm a US citizen admitted to a German university. Do I need a visa?</button>
-      <button type="button" class="chip">How long is the Turkish student residence permit valid?</button>
+    <label for="q" class="sr-only">Your question</label>
+    <textarea id="q" name="question" maxlength="500" required rows="3" autocomplete="off"
+              placeholder="Ask about visas, residence permits, money, insurance, work or registration…"></textarea>
+    <div class="bar">
+      <span class="hint" id="hint"><span class="keys"><kbd>Enter</kbd> to ask · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
+        <span class="count" id="count" hidden></span></span>
+      <button id="go" class="primary" type="submit">Ask <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
     </div>
   </form>
 
-  <div id="status" role="status" aria-live="polite"></div>
-  <section id="out" hidden></section>
+  <section class="suggest" id="suggest" aria-label="Example questions">
+    <div>
+      <h2>Germany</h2>
+      <ul>
+        <li><button type="button">How much money do I need in my blocked account for a German student visa?</button></li>
+        <li><button type="button">I'm a US citizen admitted to a German university. Do I need a visa?</button></li>
+        <li><button type="button">How soon do I have to register my address after moving in?</button></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Türkiye</h2>
+      <ul>
+        <li><button type="button">Can international students in Türkiye work part-time?</button></li>
+        <li><button type="button">How long is the Turkish student residence permit valid?</button></li>
+        <li><button type="button">Which documents do I need for a Turkish student residence permit?</button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="out" aria-live="polite" hidden></section>
 
   <footer>
     <p><strong>Not legal advice.</strong> Answers are generated from public pages of government
@@ -97,87 +219,211 @@
 </main>
 
 <script>
-// All model and source text is inserted with textContent, never innerHTML, so a
-// malicious source or question can't inject script into the page (no XSS).
+// All model and source text is inserted with textContent / text nodes, never innerHTML,
+// so a malicious source or question can't inject script into the page (no XSS).
 const $ = (id) => document.getElementById(id);
-const form = $("ask-form"), q = $("q"), go = $("go"), statusEl = $("status"), out = $("out");
-const COVERAGE = { full: "Answered from the sources", partial: "Partly answered: some information is missing",
-                   none: "Not found in the sources" };
-
-q.addEventListener("input", () => { $("n").textContent = q.value.length; });
-document.querySelectorAll(".chip").forEach((c) =>
-  c.addEventListener("click", () => { q.value = c.textContent; $("n").textContent = q.value.length; q.focus(); }));
-q.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit(); });
+const form = $("ask-form"), q = $("q"), go = $("go"), out = $("out"), suggest = $("suggest"), count = $("count");
+const MAX = 500;
+const COVERAGE = {
+  full:    { icon: "i-check", text: "Answered from the sources" },
+  partial: { icon: "i-half",  text: "Partly answered: some information is missing" },
+  none:    { icon: "i-x",     text: "Not found in the sources" },
+};
+let controller = null, lastQuestion = "";
 
 function el(tag, props = {}, children = []) {
   const n = document.createElement(tag);
-  Object.assign(n, props);
-  for (const c of [].concat(children)) n.append(c);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v; else if (k in n) n[k] = v; else n.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) if (c !== null && c !== undefined) n.append(c);
   return n;
 }
+function icon(id) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "i"); svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#" + id); svg.append(use);
+  return svg;
+}
+function hostname(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } }
 
-// Turn "text [S2] more [S1][S3]" into text nodes plus links to the matching source.
-function renderAnswer(text, known) {
-  const p = el("p", { className: "answer" });
+// ---- input ----
+function updateCount() {
+  const n = q.value.length;
+  count.hidden = n < MAX - 100;
+  count.textContent = ` · ${n}/${MAX}`;
+  count.classList.toggle("near", n >= MAX - 30);
+}
+q.addEventListener("input", () => {
+  updateCount();
+  q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight + 2, innerHeight * 0.4) + "px";
+});
+q.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && controller) controller.abort(); });
+suggest.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+  q.value = b.textContent; updateCount(); form.requestSubmit();
+}));
+
+// ---- answer rendering: [S#] markers, **bold**, paragraphs and lists ----
+function inline(text, known) {
+  const frag = document.createDocumentFragment();
   let last = 0;
-  for (const m of text.matchAll(/\[(S\d+)\]/g)) {
-    p.append(text.slice(last, m.index));
-    p.append(known.has(m[1]) ? el("a", { href: "#src-" + m[1], textContent: m[1] }) : "");
+  for (const m of text.matchAll(/\*\*([^*]+)\*\*|\[(S\d+)\]/g)) {
+    const before = text.slice(last, m.index);
+    const dropped = m[2] && !known.has(m[2]);
+    frag.append(dropped ? before.replace(/\s+$/, "") : before);
+    if (m[1]) frag.append(el("strong", { textContent: m[1] }));
+    else if (known.has(m[2])) frag.append(el("a", { class: "cite", href: "#src-" + m[2],
+                                                   textContent: m[2], "aria-label": "Source " + m[2] }));
     last = m.index + m[0].length;
   }
-  p.append(text.slice(last));
-  return p;
+  frag.append(text.slice(last));
+  return frag;
+}
+function renderAnswer(text, known) {
+  const box = el("div", { class: "answer" });
+  let list = null, para = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    const item = /^(?:[-•*]|(\d+)[.)])\s+(.*)$/.exec(line);
+    if (!line) { list = para = null; continue; }
+    if (item) {
+      const tag = item[1] ? "ol" : "ul";
+      if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); box.append(list); }
+      list.append(el("li", {}, inline(item[2], known))); para = null;
+    } else {
+      list = null;
+      if (para) para.append(el("br")); else { para = el("p"); box.append(para); }
+      para.append(inline(line, known));
+    }
+  }
+  return box;
+}
+function groupSources(citations) {
+  const map = new Map();
+  for (const c of citations) {
+    if (!map.has(c.source)) map.set(c.source, { ...c, quotes: [] });
+    const s = map.get(c.source);
+    if (!s.quotes.some((x) => x.quote === c.quote)) s.quotes.push({ quote: c.quote, ok: c.quote_verified });
+  }
+  return [...map.values()];
 }
 
-function render(data) {
-  out.replaceChildren();
-  const box = el("div", { className: "result" });
-  box.append(el("span", { className: "badge " + data.coverage, textContent: COVERAGE[data.coverage] || data.coverage }));
-  const known = new Set(data.citations.map((c) => c.source));
-  box.append(renderAnswer(data.answer, known));
-
-  if (data.citations.length) {
-    box.append(el("h2", { textContent: "Sources" }));
-    const list = el("ol", { className: "sources" });
-    const seen = new Set();
-    for (const c of data.citations) {
-      const li = el("li", seen.has(c.source) ? {} : { id: "src-" + c.source });
-      seen.add(c.source);
-      const link = el("a", { href: c.url, target: "_blank", rel: "noopener noreferrer", textContent: c.title });
-      li.append(el("div", { className: "src-head" }, [el("span", { className: "src-id", textContent: c.source }), link]));
-      li.append(el("blockquote", { textContent: "“" + c.quote + "”" }));
-      const meta = el("div", { className: "meta" }, ["Retrieved " + (c.retrieved_at || "unknown") + " · "]);
-      meta.append(c.quote_verified ? "quote checked against the source"
-                                   : el("span", { className: "unverified", textContent: "quote not found verbatim in the source" }));
-      li.append(meta);
+// ---- states ----
+function shell(question) {
+  const box = el("div", { class: "result" }, [el("h2", { textContent: question })]);
+  out.replaceChildren(box); out.hidden = false;
+  return box;
+}
+function showWorking(question) {
+  const box = shell(question);
+  out.setAttribute("aria-busy", "true");
+  box.append(el("p", { class: "stage" }, [el("span", { id: "stage-text", textContent: "Searching official sources…" })]),
+             el("div", { class: "skeleton", "aria-hidden": "true" }, [el("span"), el("span"), el("span")]));
+  return box;
+}
+function showDraft(box, text) {
+  let d = box.querySelector(".draft");
+  if (!d) {
+    box.querySelector(".skeleton")?.remove();
+    $("stage-text").textContent = "Writing the answer… citations are checked when it's done";
+    d = el("p", { class: "draft", "aria-hidden": "true" });
+    box.append(d);
+  }
+  // Markers become links only in the checked answer; in the draft they'd be noise.
+  d.textContent = text.replace(/\s*\[S\d+\]/g, "").replace(/\*\*/g, "");
+}
+function render(question, data) {
+  out.removeAttribute("aria-busy");
+  const box = shell(question);
+  const cov = COVERAGE[data.coverage] || { icon: "i-half", text: data.coverage };
+  box.append(el("span", { class: "badge " + data.coverage }, [icon(cov.icon), cov.text]));
+  const sources = groupSources(data.citations);
+  box.append(renderAnswer(data.answer, new Set(sources.map((s) => s.source))));
+  if (data.coverage === "none") {
+    box.append(el("p", { class: "next", textContent:
+      "Try rephrasing, or ask the responsible office directly: the German mission or foreigners' office, " +
+      "or Türkiye's migration directorate (PMM) or your university's international office." }));
+  }
+  if (sources.length) {
+    const list = el("ol");
+    for (const s of sources) {
+      const li = el("li", { id: "src-" + s.source });
+      const host = hostname(s.url);
+      li.append(el("div", { class: "src-head" }, [
+        el("span", { class: "src-id", textContent: s.source }),
+        el("div", {}, [
+          el("div", { class: "src-title" }, [el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer",
+                                                      textContent: s.title }), icon("i-ext")]),
+          el("p", { class: "src-meta", textContent: [host, s.retrieved_at && "retrieved " + s.retrieved_at].filter(Boolean).join(" · ") }),
+          ...s.quotes.map((x) => el("blockquote", {}, [
+            el("q", { textContent: x.quote }),
+            el("div", { class: "check " + (x.ok ? "ok" : "no") }, [icon(x.ok ? "i-check" : "i-alert"),
+              x.ok ? "Quote found in the source" : "Quote not found word-for-word in the source"]),
+          ])),
+        ]),
+      ]));
       list.append(li);
     }
-    box.append(list);
+    box.append(el("section", { class: "sources", "aria-label": "Sources" }, [
+      el("h3", { textContent: sources.length === 1 ? "1 source" : sources.length + " sources" }), list]));
   }
-  box.append(el("p", { className: "disclaimer", textContent: data.disclaimer }));
-  out.append(box);
-  out.hidden = false;
+  const copyBtn = el("button", { type: "button", class: "ghost" }, [icon("i-copy"), "Copy answer"]);
+  copyBtn.addEventListener("click", async () => {
+    const text = data.answer + (sources.length ? "\n\nSources:\n" + sources.map((s) =>
+      `[${s.source}] ${s.title} - ${s.url} (retrieved ${s.retrieved_at || "unknown"})`).join("\n") : "");
+    try { await navigator.clipboard.writeText(text); copyBtn.lastChild.textContent = "Copied"; }
+    catch { copyBtn.lastChild.textContent = "Copy failed"; }
+    setTimeout(() => { copyBtn.lastChild.textContent = "Copy answer"; }, 2000);
+  });
+  const editBtn = el("button", { type: "button", class: "ghost" }, [icon("i-edit"), "Ask a follow-up"]);
+  editBtn.addEventListener("click", () => { q.value = ""; updateCount(); q.focus(); scrollTo({ top: 0, behavior: "smooth" }); });
+  box.append(el("div", { class: "actions" }, [copyBtn, editBtn]),
+             el("p", { class: "disclaimer", textContent: data.disclaimer }));
 }
+function showError(question, message) {
+  out.removeAttribute("aria-busy");
+  const box = shell(question);
+  const retry = el("button", { type: "button", class: "ghost" }, [icon("i-retry"), "Try again"]);
+  retry.addEventListener("click", () => { q.value = question; updateCount(); form.requestSubmit(); });
+  box.append(el("div", { class: "alert", role: "alert" }, [icon("i-alert"),
+    el("div", {}, [el("p", { textContent: message }), retry])]));
+}
+function setBusy(busy) {
+  go.classList.toggle("stop", busy);
+  go.replaceChildren(...(busy ? [icon("i-stop"), "Stop"] : ["Ask ", icon("i-arrow")]));
+  go.type = busy ? "button" : "submit";
+}
+go.addEventListener("click", (e) => { if (controller) { e.preventDefault(); controller.abort(); } });
 
+// ---- ask: Server-Sent Events from /ask/stream ----
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const question = q.value.trim();
-  if (question.length < 3) return;
-  go.disabled = true; out.hidden = true;
-  statusEl.className = ""; statusEl.textContent = "Searching official sources and writing a cited answer… (about 5–10 s)";
+  if (controller) return;
+  const question = q.value.trim().replace(/\s+/g, " ");
+  if (question.length < 3) { q.focus(); return; }
+  lastQuestion = question;
+  suggest.hidden = true;
+  controller = new AbortController(); setBusy(true);
+  const box = showWorking(question);
   try {
-    const r = await fetch("/ask/stream", { method: "POST", headers: { "Content-Type": "application/json" },
-                                           body: JSON.stringify({ question }) });
+    const r = await fetch("/ask/stream", { method: "POST", signal: controller.signal,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
     if (!r.ok) {   // rate limit, budget, validation: refused before the stream opens
       const data = await r.json().catch(() => ({}));
-      const detail = typeof data.detail === "string" ? data.detail
-                   : r.status === 422 ? "Please enter a question between 3 and 500 characters." : "Something went wrong.";
-      throw new Error(detail);
+      const wait = r.headers.get("Retry-After");
+      let msg = typeof data.detail === "string" ? data.detail
+              : r.status === 422 ? "Please enter a question between 3 and 500 characters." : "Something went wrong.";
+      if (r.status === 429 && wait) msg += ` You can ask again in ${wait} second${wait === "1" ? "" : "s"}.`;
+      throw new Error(msg);
     }
-    // Server-Sent Events: "delta" = draft answer text while it's written,
+    // "delta" = draft answer text while it's written,
     // "done" = the checked answer with verified citations (replaces the draft).
     const reader = r.body.getReader(), decoder = new TextDecoder();
-    let buf = "", draft = "", finished = false, draftEl = null;
+    let buf = "", draft = "", finished = false;
     while (!finished) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -188,28 +434,18 @@ form.addEventListener("submit", async (e) => {
         const ev = /^event: (.*)$/m.exec(block)?.[1], raw = /^data: (.*)$/m.exec(block)?.[1];
         if (!ev || raw === undefined) continue;
         const data = JSON.parse(raw);
-        if (ev === "delta") {
-          draft += data.text;
-          if (!draftEl) {
-            statusEl.textContent = "Writing… (checking citations when done)";
-            draftEl = el("p", { className: "answer" });
-            out.replaceChildren(el("div", { className: "result" }, [draftEl]));
-            out.hidden = false;
-          }
-          draftEl.textContent = draft;
-        } else if (ev === "done") {
-          statusEl.textContent = ""; render(data); finished = true;
-        } else if (ev === "error") {
-          out.hidden = true; throw new Error(data.detail || "Something went wrong.");
-        }
+        if (ev === "delta") { draft += data.text; showDraft(box, draft); }
+        else if (ev === "done") { render(question, data); finished = true; }
+        else if (ev === "error") throw new Error(data.detail || "Something went wrong.");
       }
     }
-    if (!finished) throw new Error("The connection closed before the answer was complete. Please try again.");
+    if (!finished) throw new Error("The connection closed before the answer was complete.");
   } catch (err) {
-    statusEl.className = "error";
-    statusEl.textContent = err.message || "Network error. Please try again.";
+    if (err.name === "AbortError") showError(question, "Stopped. The answer wasn't finished.");
+    else if (err instanceof TypeError) showError(question, "Network error. Check your connection and try again.");
+    else showError(question, err.message || "Something went wrong. Please try again.");
   } finally {
-    go.disabled = false;
+    controller = null; setBusy(false);
   }
 });
 </script>

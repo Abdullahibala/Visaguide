@@ -34,6 +34,9 @@ explicit = true
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]
+# Browser end-to-end tests of the web UI (tests/e2e). After installing, run
+# `python -m playwright install chromium`, then `pytest -m e2e`.
+e2e = ["pytest-playwright>=0.5", "playwright>=1.45"]
 
 [build-system]
 requires = ["hatchling"]
@@ -52,5 +55,8 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-markers = ["slow: loads real ML models (run with -m slow; skipped in CI)"]
-addopts = "-m 'not slow'"
+markers = [
+    "slow: loads real ML models (run with -m slow; skipped in CI)",
+    "e2e: real-browser UI tests with a fake pipeline (run with -m e2e; needs the e2e extra)",
+]
+addopts = "-m 'not slow and not e2e'"
