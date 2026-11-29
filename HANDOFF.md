@@ -54,8 +54,13 @@ API spend across these sessions: about $0.80.
    blind spots with the generator.
 6. Optional: measure lower effort or a smaller model for latency. Thinking time
    comes before the first streamed token.
-7. Optional: deploy (Cloud Run with `--max-instances 1`, since rate limits and the
-   budget live in memory).
+7. Optional: deploy. Follow README "Deploying": `TRUSTED_PROXY_HOPS=1` on Cloud Run,
+   a real `IP_HASH_SALT`, `--max-instances 1`, and a monthly spend limit on the key.
+8. Security review leftovers (2026-11-29, not fixed): questions are logged verbatim (mask
+   personal data, set log retention); `/health` shows spend and `/docs` is public;
+   dependencies, base image, model revisions and CI actions are not pinned to exact
+   versions; the "Quote found" badge proves the quote exists, not that the claim next to
+   it is true (flag answers containing URLs not in the cited sources).
 
 ## Setup
 

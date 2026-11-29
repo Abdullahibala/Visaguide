@@ -75,6 +75,9 @@ class ScriptedBudget(DailyBudget):
     def available(self) -> bool:
         return not self.exhausted and super().available()
 
+    def reserve(self, usd: float) -> bool:   # the API admits by reserving the worst case
+        return not self.exhausted and super().reserve(usd)
+
 
 @dataclass
 class Server:

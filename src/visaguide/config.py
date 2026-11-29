@@ -89,7 +89,17 @@ class ApiCfg(BaseModel):
     rate_limit_per_day: int = 40
     daily_budget_usd: float = 2.0
     log_path: Path = Path("logs/queries.jsonl")
-    trust_forwarded_for: bool = True
+    # How many trusted proxies append to X-Forwarded-For in front of the app. 0 = use
+    # the TCP peer address and ignore the header (any client can write it). Cloud Run
+    # without a load balancer: 1. Behind a Google external Application Load Balancer:
+    # 2. Overridden by the TRUSTED_PROXY_HOPS environment variable.
+    trusted_proxy_hops: int = 0
+    # Answers generated at once; more get 503 "busy". Bounds threads, memory and the
+    # money that can be in flight.
+    max_concurrent_answers: int = 4
+    # Upper bound on prompt size, for the worst-case cost reserved per request
+    # (largest prompt seen in evaluation: 4,816 tokens).
+    worst_case_input_tokens: int = 6000
 
 
 class Config(BaseModel):

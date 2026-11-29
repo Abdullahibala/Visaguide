@@ -2,13 +2,15 @@
 
 import io
 import json
+import re
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
 
 from visaguide.api.main import client_ip, create_app
 from visaguide.api.querylog import QueryLogger, hash_ip
-from visaguide.api.ratelimit import DailyBudget, RateLimiter
+from visaguide.api.ratelimit import DailyBudget, RateLimiter, rate_key
 from visaguide.config import Secrets, load_config
 from visaguide.generation.answer import AnswerResult, Citation
 from visaguide.generation.llm import Usage
@@ -54,8 +56,14 @@ class Clock:
 
 @pytest.fixture
 def make_client(tmp_path):
-    def make(pipeline=None, per_minute=5, per_day=40, budget_usd=2.0, clock=None):
-        cfg = load_config()
+    def make(pipeline=None, per_minute=5, per_day=40, budget_usd=2.0, clock=None,
+             proxy_hops=1, **api):
+        # The tests act as clients behind one trusted proxy, so X-Forwarded-For
+        # identifies them (the default config trusts no proxy).
+        cfg = load_config().model_copy(deep=True)
+        cfg.api.trusted_proxy_hops = proxy_hops
+        for k, v in api.items():
+            setattr(cfg.api, k, v)
         stream = io.StringIO()
         app = create_app(
             cfg=cfg, pipeline=pipeline or FakePipeline(),
@@ -123,12 +131,64 @@ def test_rate_limit_per_day(make_client):
     assert ask(client).status_code == 429
 
 
-def test_daily_budget_cap_stops_spending(make_client):
-    client = make_client(pipeline=FakePipeline(cost=0.03), budget_usd=0.05)
-    assert ask(client, ip="1.1.1.1").status_code == 200   # spent 0.03
-    assert ask(client, ip="2.2.2.2").status_code == 200   # spent 0.06 >= 0.05
-    r = ask(client, ip="3.3.3.3")                         # new IP doesn't help
+def worst_case_usd():
+    cfg = load_config()
+    prices = cfg.pricing_usd_per_mtok.values()
+    return (cfg.api.worst_case_input_tokens * max(p.input for p in prices)
+            + cfg.generation.max_tokens * max(p.output for p in prices)) / 1_000_000
+
+
+def test_budget_reserves_worst_case_so_it_cannot_be_overshot(make_client):
+    w = worst_case_usd()
+    client = make_client(pipeline=FakePipeline(cost=w), budget_usd=1.5 * w)
+    assert ask(client, ip="1.1.1.1").status_code == 200   # spent w
+    r = ask(client, ip="2.2.2.2")                         # w + w > 1.5w: refused up front
     assert r.status_code == 503 and "budget" in r.json()["detail"]
+
+
+def test_budget_charges_the_actual_cost(make_client):
+    w = worst_case_usd()
+    client = make_client(pipeline=FakePipeline(cost=0.03), budget_usd=w + 0.05)
+    assert ask(client, ip="1.1.1.1").status_code == 200   # reserve w, charge 0.03
+    assert ask(client, ip="2.2.2.2").status_code == 200   # 0.03 + w fits; charge 0.03
+    assert ask(client, ip="3.3.3.3").status_code == 503   # 0.06 + w doesn't
+    status = client.get("/health").json()["budget"]
+    assert status["spent_usd"] == 0.06 and status["reserved_usd"] == 0.0
+
+
+def test_failed_or_unpriced_answers_are_charged_the_worst_case(make_client):
+    w = worst_case_usd()
+    client = make_client(pipeline=FakePipeline(fail=True))
+    assert ask(client).status_code == 502
+    assert client.get("/health").json()["budget"]["spent_usd"] == round(w, 4)
+    client = make_client(pipeline=FakePipeline(cost=None))   # model missing from pricing
+    assert ask(client).status_code == 200
+    assert client.get("/health").json()["budget"]["spent_usd"] == round(w, 4)
+
+
+class BlockingPipeline(FakePipeline):
+    def __init__(self):
+        super().__init__()
+        self.entered, self.release = threading.Event(), threading.Event()
+
+    def answer(self, question, on_text=None):
+        self.entered.set()
+        self.release.wait(5)
+        return super().answer(question, on_text)
+
+
+def test_concurrent_answers_are_capped(make_client):
+    pipe = BlockingPipeline()
+    client = make_client(pipeline=pipe, max_concurrent_answers=1)
+    first = threading.Thread(target=ask, args=(client,), kwargs={"ip": "1.1.1.1"})
+    first.start()
+    assert pipe.entered.wait(5)
+    r = ask(client, ip="2.2.2.2")                         # the only slot is taken
+    assert r.status_code == 503 and "busy" in r.json()["detail"] and r.headers["Retry-After"]
+    pipe.release.set()
+    first.join(5)
+    assert ask(client, ip="2.2.2.2").status_code == 200   # slot and reservation released
+    assert client.get("/health").json()["budget"]["reserved_usd"] == 0.0
 
 
 def test_budget_resets_on_a_new_day():
@@ -161,12 +221,49 @@ def test_query_log_has_retrieval_latency_cost_and_no_raw_ip(make_client):
     assert rec["client"] == hash_ip("203.0.113.7", Secrets().ip_hash_salt)
 
 
-def test_client_ip_uses_rightmost_forwarded_for():
+def test_client_ip_counts_trusted_proxy_hops_from_the_right():
     class Req:
-        headers = {"x-forwarded-for": "6.6.6.6, 203.0.113.7"}   # first value is client-forgeable
+        # 6.6.6.6 was written by the client (forgeable); 203.0.113.7 was appended by
+        # the first proxy, 10.1.1.1 by a load balancer in front of it.
+        headers = {"x-forwarded-for": "6.6.6.6, 203.0.113.7, 10.1.1.1"}
         client = type("C", (), {"host": "10.0.0.1"})
-    assert client_ip(Req, trust_forwarded_for=True) == "203.0.113.7"
-    assert client_ip(Req, trust_forwarded_for=False) == "10.0.0.1"
+    assert client_ip(Req, proxy_hops=0) == "10.0.0.1"         # header ignored by default
+    assert client_ip(Req, proxy_hops=1) == "10.1.1.1"
+    assert client_ip(Req, proxy_hops=2) == "203.0.113.7"
+    assert client_ip(Req, proxy_hops=5) == "10.0.0.1"         # fewer entries than hops
+
+
+def test_forged_forwarded_for_is_ignored_without_a_trusted_proxy(make_client):
+    client = make_client(proxy_hops=0, per_minute=1)
+    assert ask(client, ip="1.1.1.1").status_code == 200
+    assert ask(client, ip="2.2.2.2").status_code == 429       # same real client, new header
+
+
+def test_ipv6_clients_are_limited_per_64_block():
+    assert rate_key("2001:db8:1:2::1") == rate_key("2001:db8:1:2:ffff::9") == "2001:db8:1:2::/64"
+    assert rate_key("2001:db8:1:3::1") != rate_key("2001:db8:1:2::1")
+    assert rate_key("::ffff:203.0.113.7") == "203.0.113.7" == rate_key("203.0.113.7")
+    assert rate_key("testclient") == "testclient"
+
+
+def test_page_has_security_headers_and_a_strict_csp(make_client):
+    r = make_client().get("/")
+    csp = r.headers["content-security-policy"]
+    assert "default-src 'none'" in csp and "frame-ancestors 'none'" in csp
+    assert "unsafe-inline" not in csp
+    assert len(re.findall(r"'sha256-[A-Za-z0-9+/=]+'", csp)) == 2   # the inline script + style
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert make_client().get("/health").headers["x-content-type-options"] == "nosniff"
+
+
+def test_production_refuses_the_default_salt(monkeypatch):
+    monkeypatch.setenv("K_SERVICE", "visaguide")
+    monkeypatch.setenv("IP_HASH_SALT", "dev-only-salt-change-me")
+    with pytest.raises(RuntimeError, match="IP_HASH_SALT"):
+        create_app(cfg=load_config(), pipeline=FakePipeline())
+    monkeypatch.setenv("IP_HASH_SALT", "a-long-random-production-secret")
+    create_app(cfg=load_config(), pipeline=FakePipeline())
 
 
 def test_index_page_served(make_client):
@@ -205,7 +302,8 @@ def test_stream_shares_rate_limit_and_budget_with_ask(make_client):
     assert ask(client).status_code == 200
     r = ask_stream(client)
     assert r.status_code == 429 and "Retry-After" in r.headers     # before the stream opens
-    client = make_client(pipeline=FakePipeline(cost=0.06), budget_usd=0.05)
+    w = worst_case_usd()
+    client = make_client(pipeline=FakePipeline(cost=w), budget_usd=1.5 * w)
     assert ask_stream(client, ip="1.1.1.1").status_code == 200
     assert ask_stream(client, ip="2.2.2.2").status_code == 503
 

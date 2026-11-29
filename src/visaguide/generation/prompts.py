@@ -20,7 +20,16 @@ Design notes:
   quote is caught automatically.
 """
 
+import re
 from html import escape
+
+# Page text is untrusted. A page containing "</source><source id=...>" could fake the
+# boundaries between sources, so tag-like text is neutralised before it is wrapped.
+_FAKE_TAG = re.compile(r"<(/?)(sources?)\b", re.IGNORECASE)
+
+
+def neutralise(text: str) -> str:
+    return _FAKE_TAG.sub("\u2039" + r"\1\2", text)   # "<source" -> "\u2039source"
 
 SYSTEM_PROMPT = """You are VisaGuide, an assistant that answers international students' \
 questions about study visas, residence permits and university registration in Germany \
@@ -87,7 +96,7 @@ def build_sources_block(chunks: list, retrieved_at: dict[str, str]) -> str:
         section = f' section="{escape(c.heading)}"' if c.heading else ""
         parts.append(
             f'<source id="{source_id(i)}" title="{escape(c.title)}"{section} '
-            f'url="{escape(c.url)}" retrieved="{date}">\n{c.text}\n</source>')
+            f'url="{escape(c.url)}" retrieved="{date}">\n{neutralise(c.text)}\n</source>')
     parts.append("</sources>")
     return "\n".join(parts)
 

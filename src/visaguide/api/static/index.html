@@ -38,6 +38,7 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
   svg.i { width: 1em; height: 1em; flex: none; stroke: currentColor; fill: none; stroke-width: 2;
           stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.14em; }
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
              white-space: nowrap; }
 
@@ -159,7 +160,7 @@
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<svg class="sprite" width="0" height="0" aria-hidden="true">
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></symbol>
@@ -356,8 +357,10 @@ function render(question, data) {
       li.append(el("div", { class: "src-head" }, [
         el("span", { class: "src-id", textContent: s.source }),
         el("div", {}, [
-          el("div", { class: "src-title" }, [el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer",
-                                                      textContent: s.title }), icon("i-ext")]),
+          // Only http(s) URLs become links (never javascript: or data:).
+          el("div", { class: "src-title" }, /^https?:\/\//i.test(s.url)
+            ? [el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer", textContent: s.title }), icon("i-ext")]
+            : [el("span", { textContent: s.title })]),
           el("p", { class: "src-meta", textContent: [host, s.retrieved_at && "retrieved " + s.retrieved_at].filter(Boolean).join(" · ") }),
           ...s.quotes.map((x) => el("blockquote", {}, [
             el("q", { textContent: x.quote }),

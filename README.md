@@ -87,9 +87,26 @@ question ──► bge-small dense search (top 50) ──► MiniLM cross-encode
 - **Streaming:** `POST /ask/stream` sends the answer as it is written (Server-Sent
   Events). An incremental JSON scanner pulls out the answer text, and the checked answer
   with verified citations replaces the draft at the end.
-- **Service:** rate limits per client IP (5/min, 40/day), a global daily spending cap
-  ($2, after which `/ask` returns 503), and a JSONL query log that stores client IPs only
-  as salted hashes.
+- **Service:** rate limits per client (5/min, 40/day; IPv6 per /64 block), a global
+  daily spending cap ($2), and a JSONL query log that stores client IPs only as salted
+  hashes. Each question **reserves its worst-case cost** (~$0.10: largest prompt plus
+  `max_tokens` 4000 at the highest configured price) before it runs and settles at the
+  actual cost, so concurrent requests can't overshoot the cap; failures and unpriced
+  models are charged the worst case. At most 4 answers are generated at once (then 503
+  "busy"). The page is served with a strict Content-Security-Policy (inline script and
+  style allowed by hash only), `nosniff`, `DENY` framing and no referrer.
+
+### Deploying
+
+- Set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app: `1` on Cloud
+  Run, `2` behind a Google external Application Load Balancer. The default `0` ignores
+  `X-Forwarded-For` (right for `docker compose`); trusting it without a proxy would let
+  any client choose its own rate-limit key.
+- Set `IP_HASH_SALT` to a long random secret. On Cloud Run (`K_SERVICE` set) or with
+  `VISAGUIDE_ENV=production`, the app refuses to start with the default salt.
+- Run a single instance (`--max-instances 1`): limits and the budget are in memory.
+- Set a monthly spend limit on the API key in the Anthropic console. The in-app budget
+  resets on restart; the console limit is the real backstop.
 
 All tunable settings are in [`configs/default.yaml`](configs/default.yaml).
 
