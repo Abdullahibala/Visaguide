@@ -6,7 +6,7 @@ study visas, residence permits, work rules, finances and registration in **Germa
 its sources with quotes that are checked verbatim against the retrieved text. When the
 sources don't cover a question, the assistant says so instead of guessing.
 
-**Live demo:** https://visaguide-531241058472.europe-west1.run.app (the first question
+**Live demo:** <https://visaguide-531241058472.europe-west1.run.app> (the first question
 after an idle period can take ~30 s while the models load).
 
 > Not legal advice. Rules change; the corpus is a snapshot with a `retrieved_at` date
@@ -234,8 +234,8 @@ python -m playwright install chromium
 pytest -m e2e
 ```
 
-CI (GitHub Actions) runs lint and the fast tests on every push and pull request. Pushes to
-`main` also build the Docker image.
+CI ([GitHub Actions](.github/workflows/ci.yml)) runs lint and the fast tests on every push to
+`main` and every pull request. Pushes to `main` also build the Docker image.
 
 ## Repository layout
 
@@ -264,7 +264,7 @@ tests/           fast unit tests; tests/e2e/ browser tests (opt-in)
   the originals are frozen in `eval/testset_v1.jsonl`), and both versions are reported.
   Some retrieval gold passages are still incomplete, so recall is underestimated. Part of
   the test set was revised with LLM assistance, and the stress set was written by Claude.
-  Both are documented in `eval/README.md`.
+  Both are documented in [`eval/README.md`](eval/README.md).
 - **Refusals add uncited facts:** "not found" answers are now fact-checked too. None
   states a wrong fact, but they often add nearby facts without citations (24 in 8 stress
   refusals), and the UI shows no source list for them. A prompt fix is proposed in the
