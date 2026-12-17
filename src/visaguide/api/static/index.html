@@ -232,6 +232,16 @@ const COVERAGE = {
 };
 let controller = null, lastQuestion = "";
 
+// After an idle period the server starts cold: the page arrives first, the models a few
+// seconds later. /ready answers once they're loaded (asking also keeps the server awake).
+const STARTING = "Starting up, this takes a few seconds…", SEARCHING = "Searching official sources…";
+let ready = false;
+fetch("/ready").catch(() => {}).finally(() => {
+  ready = true;
+  const s = $("stage-text");
+  if (s && s.textContent === STARTING) s.textContent = SEARCHING;
+});
+
 function el(tag, props = {}, children = []) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -322,7 +332,7 @@ function shell(question) {
 function showWorking(question) {
   const box = shell(question);
   out.setAttribute("aria-busy", "true");
-  box.append(el("p", { class: "stage" }, [el("span", { id: "stage-text", textContent: "Searching official sources…" })]),
+  box.append(el("p", { class: "stage" }, [el("span", { id: "stage-text", textContent: ready ? SEARCHING : STARTING })]),
              el("div", { class: "skeleton", "aria-hidden": "true" }, [el("span"), el("span"), el("span")]));
   return box;
 }

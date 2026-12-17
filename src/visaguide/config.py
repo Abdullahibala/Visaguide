@@ -7,6 +7,7 @@ secrets must never be committed, so they only come from the environment.
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from dotenv import load_dotenv
@@ -59,6 +60,8 @@ class RetrievalCfg(BaseModel):
     # It is applied when the index is built, so build and query must agree.
     passage_prefix: str = ""
     reranker_model: str
+    # onnx: ONNX Runtime, starts fast (serving). torch: sentence-transformers.
+    model_backend: Literal["onnx", "torch"] = "torch"
     candidates: int = 50
     rrf_k: int = 60
     rrf_weights: list[float] = [1.0, 1.0]  # [dense, bm25]

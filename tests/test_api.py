@@ -315,3 +315,38 @@ def test_stream_upstream_failure_sends_error_event(make_client):
                                  "detail": "The answer service is temporarily unavailable."})]
     rec = json.loads(client.log_file.read_text(encoding="utf-8").splitlines()[-1])
     assert rec["status"] == 502 and "TimeoutError" in rec["error"]
+
+
+# ---- cold start: the app serves pages while the models load ----
+def slow_app(tmp_path, load):
+    log = QueryLogger(tmp_path / "q.jsonl", stream=io.StringIO())
+    return TestClient(create_app(cfg=load_config(), logger=log, load=load))
+
+
+def test_page_is_served_while_models_load_and_questions_wait(tmp_path):
+    gate = threading.Event()
+
+    def load():
+        gate.wait(10)
+        return FakePipeline()
+
+    with slow_app(tmp_path, load) as client:
+        assert client.get("/").status_code == 200
+        assert client.get("/health").json()["status"] == "loading"
+        threading.Timer(0.3, gate.set).start()
+        assert ask(client).status_code == 200      # waited for the load
+        assert client.get("/ready").json() == {"status": "ok"}
+        assert client.get("/health").json()["status"] == "ok"
+
+
+def test_failed_model_load_is_reported_and_costs_nothing(tmp_path):
+    def load():
+        raise RuntimeError("no index")
+
+    with slow_app(tmp_path, load) as client:
+        assert client.get("/ready").status_code == 503
+        assert client.get("/").status_code == 200
+        assert ask(client).status_code == 502
+        health = client.get("/health").json()
+        assert health["status"] == "error"
+        assert health["budget"]["spent_usd"] == 0

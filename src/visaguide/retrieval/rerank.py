@@ -8,11 +8,10 @@ pair. Hence the two-stage design: cheap retrievers find about 30 candidates, and
 the expensive model orders them.
 """
 
-from sentence_transformers import CrossEncoder
-
-
 class Reranker:
     def __init__(self, model_name: str):
+        from sentence_transformers import CrossEncoder  # heavy import, only when used
+
         self.model = CrossEncoder(model_name, device="cpu", max_length=512)
 
     def rerank(self, query: str, ids: list[int], texts: list[str],

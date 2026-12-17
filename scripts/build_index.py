@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 
 from visaguide.chunking import STRATEGIES, WORD, chunk_document
 from visaguide.config import load_config
-from visaguide.retrieval.dense import DenseRetriever, SentenceTransformerEncoder
+from visaguide.retrieval.dense import DenseRetriever, make_encoder
 
 
 def main() -> None:
@@ -32,9 +32,7 @@ def main() -> None:
     with cfg.paths.processed.open(encoding="utf-8") as f:
         docs = [json.loads(line) for line in f]
     by_id = {d["doc_id"]: d for d in docs}
-    encoder = SentenceTransformerEncoder(cfg.retrieval.embedding_model,
-                                         cfg.retrieval.query_prefix,
-                                         cfg.retrieval.passage_prefix)
+    encoder = make_encoder(cfg.retrieval)
 
     for strategy in STRATEGIES if args.strategy == "all" else [args.strategy]:
         t0 = time.perf_counter()

@@ -157,7 +157,7 @@ Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv venv
-uv pip install -e ".[dev]"        # CPU-only torch is pulled from PyTorch's index
+uv pip install -e ".[dev]"        # add the `torch` extra for the multilingual config
 cp .env.example .env              # set ANTHROPIC_API_KEY and IP_HASH_SALT
 ```
 
@@ -192,6 +192,7 @@ image. The query log is mounted to `./logs`.
 |---|---|
 | `GET /` | Web UI |
 | `GET /health` | Health check |
+| `GET /ready` | Answers once the models are loaded (the page calls it on opening) |
 | `POST /ask` | `{"question": "..."}` (3–500 chars) returns `answer`, `coverage`, `citations` (source, title, URL, quote, `quote_verified`, `retrieved_at`), `latency_ms`, `request_id` |
 | `POST /ask/stream` | Same request, as Server-Sent Events: `delta` events (`{"text": ...}`, draft answer text), then one `done` event with the full `/ask` response, or an `error` event. Rate-limit and budget refusals arrive as normal 429/503 responses before the stream opens. The web UI uses this. |
 

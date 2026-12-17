@@ -19,4 +19,5 @@ retrieval:
   passage_prefix: "passage: "
   # The reranker must be multilingual too: the English ms-marco cross-encoder scores
   # German chunks low and undoes the embedder's gain (0/11 German probes in the top 5).
+  model_backend: torch      # e5 uses mean pooling, which the ONNX encoder doesn't support
   reranker_model: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1

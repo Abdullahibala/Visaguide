@@ -7,6 +7,7 @@ create_app() takes its collaborators (pipeline, limiter, budget, logger) as
 arguments, so the tests can inject fakes: no models, no API key, no network.
 """
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -15,6 +16,7 @@ import queue
 import re
 import threading
 import time
+import traceback
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -85,8 +87,48 @@ def page_csp(html: str) -> str:
             "form-action 'none'; frame-ancestors 'none'")
 
 
+class ModelsUnavailable(Exception):
+    """The models failed to load, or were still loading after the maximum wait."""
+
+
+class PipelineLoader:
+    """Loads the pipeline in the background, so the page is served immediately after a
+    cold start. Questions asked meanwhile wait for it instead of failing."""
+
+    MAX_WAIT_S = 90
+
+    def __init__(self, load):
+        self._load, self._finished = load, threading.Event()
+        self.pipeline, self.failed = None, False
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self) -> None:
+        try:
+            self.pipeline = self._load()
+        except Exception:
+            self.failed = True
+            traceback.print_exc()
+        finally:
+            self._finished.set()
+
+    @property
+    def loading(self) -> bool:
+        return not self._finished.is_set()
+
+    def get(self):
+        """The pipeline, waiting for it if it's still loading (blocks the thread)."""
+        self._finished.wait(self.MAX_WAIT_S)
+        if self.pipeline is None:
+            raise ModelsUnavailable("models failed to load" if self.failed
+                                    else "models still loading")
+        return self.pipeline
+
+
 def create_app(cfg: Config | None = None, pipeline=None, limiter: RateLimiter | None = None,
-               budget: DailyBudget | None = None, logger: QueryLogger | None = None) -> FastAPI:
+               budget: DailyBudget | None = None, logger: QueryLogger | None = None,
+               load=None) -> FastAPI:
     cfg = cfg or load_config()
     salt = Secrets().ip_hash_salt
     if os.environ.get("K_SERVICE") or os.environ.get("VISAGUIDE_ENV") == "production":
@@ -109,14 +151,20 @@ def create_app(cfg: Config | None = None, pipeline=None, limiter: RateLimiter | 
     log_path = cfg.api.log_path if cfg.api.log_path.is_absolute() else ROOT / cfg.api.log_path
     logger = logger or QueryLogger(log_path)
 
+    def load_pipeline():
+        if pipeline is not None:
+            return pipeline
+        from visaguide.generation.answer import RAGPipeline
+        p = RAGPipeline.from_config(cfg)
+        p.retriever.search("student visa", mode=p.mode, k=1)   # also loads the reranker
+        return p
+
+    models = PipelineLoader(load or load_pipeline)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # Load the embedding model, reranker and index ONCE, at startup.
-        if pipeline is None:
-            from visaguide.generation.answer import RAGPipeline
-            app.state.pipeline = RAGPipeline.from_config(cfg)
-        else:
-            app.state.pipeline = pipeline
+        # Load the embedding model, reranker and index ONCE, without delaying startup.
+        models.start()
         yield
 
     app = FastAPI(title="VisaGuide", version=os.environ.get("GIT_COMMIT", "dev"),
@@ -148,9 +196,9 @@ def create_app(cfg: Config | None = None, pipeline=None, limiter: RateLimiter | 
 
     @app.get("/health")
     def health() -> dict:
-        p = app.state.pipeline
+        p = models.pipeline
         return {
-            "status": "ok",
+            "status": "loading" if models.loading else "error" if models.failed else "ok",
             "version": app.version,
             "generation_model": cfg.generation.model,
             "retrieval": f"{cfg.retrieval.default_chunking}/{getattr(p, 'mode', '?')}"
@@ -158,6 +206,18 @@ def create_app(cfg: Config | None = None, pipeline=None, limiter: RateLimiter | 
             "index_chunks": len(getattr(getattr(p, "retriever", None), "chunks", []) or []),
             "budget": budget.status(),
         }
+
+    @app.get("/ready")
+    async def ready() -> dict:
+        """Answers once the models are loaded. The page calls this when it opens: Cloud
+        Run only gives the container full CPU while a request is open, so the open
+        request is also what lets the background load run at full speed."""
+        deadline = time.monotonic() + models.MAX_WAIT_S
+        while models.loading and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)   # not a blocking wait: holds no worker thread
+        if models.pipeline is None:
+            raise HTTPException(503, "The answer service is not ready.")
+        return {"status": "ok"}
 
     class Held:
         """An admitted request: one concurrency slot plus a budget reservation.
@@ -195,6 +255,10 @@ def create_app(cfg: Config | None = None, pipeline=None, limiter: RateLimiter | 
                                      "Please try again tomorrow.")
         return Held()
 
+    def failure_cost(e: Exception) -> float | None:
+        # If the models never loaded, the LLM wasn't called. Otherwise: unknown.
+        return 0.0 if isinstance(e, ModelsUnavailable) else None
+
     def log_failure(base: dict, e: Exception, t0: float, charged: float | None) -> None:
         logger.log({**base, "status": 502, "error": f"{type(e).__name__}: {e}",
                     "charged_usd": charged,
@@ -213,7 +277,7 @@ def create_app(cfg: Config | None = None, pipeline=None, limiter: RateLimiter | 
             "stop_reason": res.stop_reason,
             "error": res.error, "llm_request_id": res.request_id,
         })
-        retrieved_at = getattr(app.state.pipeline, "retrieved_at", {})
+        retrieved_at = getattr(models.pipeline, "retrieved_at", {})
         return AskResponse(
             request_id=base["request_id"], answer=res.answer, coverage=res.coverage,
             latency_ms=latency,
@@ -231,15 +295,15 @@ def create_app(cfg: Config | None = None, pipeline=None, limiter: RateLimiter | 
         held = admit(ip, base)
         return base, time.perf_counter(), held
 
-    # A plain `def` (not async): the pipeline is blocking (torch + HTTP), so FastAPI
+    # A plain `def` (not async): the pipeline is blocking (models + HTTP), so FastAPI
     # runs it in a thread pool and the event loop stays free for other requests.
     @app.post("/ask", response_model=AskResponse)
     def ask(body: AskRequest, request: Request) -> AskResponse:
         base, t0, held = start(body, request, "ask")
         try:
-            res = app.state.pipeline.answer(body.question)
+            res = models.get().answer(body.question)
         except Exception as e:  # upstream API outage, timeout, etc.
-            log_failure(base, e, t0, held.settle(None))
+            log_failure(base, e, t0, held.settle(failure_cost(e)))
             raise HTTPException(502, "The answer service is temporarily unavailable.") from e
         return finish(res, base, t0, held.settle(res.cost_usd))
 
@@ -255,14 +319,14 @@ def create_app(cfg: Config | None = None, pipeline=None, limiter: RateLimiter | 
 
         def work() -> None:
             try:
-                res = app.state.pipeline.answer(
+                res = models.get().answer(
                     body.question, on_text=lambda t: events.put(("delta", {"text": t})))
                 charged = held.settle(res.cost_usd)
                 events.put(("done", finish(res, base, t0, charged).model_dump()))
             except Exception as e:
                 # A stream that fails midway may already have been billed, so an
                 # unknown cost is charged at the reserved worst case.
-                log_failure(base, e, t0, held.settle(None))
+                log_failure(base, e, t0, held.settle(failure_cost(e)))
                 events.put(("error", {"status": 502, "detail": "The answer service is "
                                                                "temporarily unavailable."}))
             finally:

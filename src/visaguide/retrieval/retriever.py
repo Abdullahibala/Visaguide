@@ -21,7 +21,7 @@ from pathlib import Path
 
 from visaguide.chunking import Chunk
 from visaguide.retrieval.bm25 import BM25Retriever
-from visaguide.retrieval.dense import DenseRetriever, Encoder, SentenceTransformerEncoder
+from visaguide.retrieval.dense import DenseRetriever, Encoder, make_encoder
 from visaguide.retrieval.hybrid import reciprocal_rank_fusion
 
 MODES = ("dense", "bm25", "hybrid", "hybrid_rerank", "dense_rerank")
@@ -61,16 +61,17 @@ class Retriever:
                 f"config says {retrieval_cfg.passage_prefix!r}. Rebuild the index.")
         with (index_dir / "chunks.jsonl").open(encoding="utf-8") as f:
             chunks = [Chunk(**json.loads(line)) for line in f]
-        encoder = encoder or SentenceTransformerEncoder(
-            retrieval_cfg.embedding_model, retrieval_cfg.query_prefix,
-            retrieval_cfg.passage_prefix)
+        encoder = encoder or make_encoder(retrieval_cfg)
         dense = DenseRetriever.load(encoder, index_dir / "dense.faiss")
         bm25 = BM25Retriever([c.embed_text() for c in chunks])
         return cls(chunks, dense, bm25, retrieval_cfg)
 
     def _get_reranker(self):
         if self.reranker is None:
-            from visaguide.retrieval.rerank import Reranker
+            if self.retrieval_cfg.model_backend == "onnx":
+                from visaguide.retrieval.onnx_models import OnnxReranker as Reranker
+            else:
+                from visaguide.retrieval.rerank import Reranker
             self.reranker = Reranker(self.retrieval_cfg.reranker_model)
         return self.reranker
 

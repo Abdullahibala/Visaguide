@@ -41,6 +41,16 @@ class SentenceTransformerEncoder:
         return self._encode([self.query_prefix + t for t in texts])
 
 
+def make_encoder(retrieval_cfg) -> Encoder:
+    """The embedding model for this config, on its configured backend."""
+    if retrieval_cfg.model_backend == "onnx":
+        from visaguide.retrieval.onnx_models import OnnxEncoder as cls
+    else:
+        cls = SentenceTransformerEncoder
+    return cls(retrieval_cfg.embedding_model, retrieval_cfg.query_prefix,
+               retrieval_cfg.passage_prefix)
+
+
 class DenseRetriever:
     def __init__(self, encoder: Encoder, index: faiss.Index):
         self.encoder = encoder

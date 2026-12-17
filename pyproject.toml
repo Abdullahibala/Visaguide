@@ -13,8 +13,9 @@ dependencies = [
     "python-dotenv>=1.0",
     "truststore>=0.9",
     "numpy>=1.26",
-    "torch>=2.3",
-    "sentence-transformers>=3.0",
+    "onnxruntime>=1.20",
+    "tokenizers>=0.20,<1",   # 1.0 removed enable_truncation and enable_padding
+    "huggingface-hub>=0.25",
     "faiss-cpu>=1.8",
     "rank-bm25>=0.2.2",
     "anthropic>=2.10",
@@ -23,7 +24,7 @@ dependencies = [
 ]
 
 # CPU-only PyTorch: the default wheel bundles CUDA (~2.5 GB), which we don't need
-# for embedding a few thousand short chunks, and which would bloat the Docker image.
+# for embedding a few thousand short chunks.
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
 
@@ -33,6 +34,9 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [project.optional-dependencies]
+# The torch model backend (model_backend: torch): the multilingual config and
+# scripts/compare_backends.py. Serving runs on ONNX Runtime and doesn't need it.
+torch = ["torch>=2.3", "sentence-transformers>=3.0"]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 # Browser end-to-end tests of the web UI (tests/e2e). After installing, run
 # `python -m playwright install chromium`, then `pytest -m e2e`.
